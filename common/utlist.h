@@ -25,6 +25,9 @@
 #ifndef UTLIST_H
 #define UTLIST_H
 
+
+#define UTLIST_MAX_WALK 128U
+
 #define LIST_ADD(head, ele)             do{ \
                                             (ele)->next = head; \
                                             head = ele;         \
@@ -32,21 +35,26 @@
 
 #define LIST_DELETE(head, ele)          do{ \
                                             __typeof(head) lst;                                 \
+                                            unsigned int _utlist_walk = 0U;                     \
                                             if ((head) == (ele)) {                              \
                                                 (head) = (head)->next;                          \
                                             } else {                                            \
                                                 lst = head;                                     \
-                                                while (lst->next && (lst->next != (ele))) {     \
+                                                while (lst->next && (lst->next != (ele)) &&      \
+                                                       _utlist_walk < UTLIST_MAX_WALK) {         \
                                                     lst = lst->next;                            \
+                                                    _utlist_walk++;                             \
                                                 }                                               \
-                                                if (lst->next) {                                \
+                                                if (lst->next && _utlist_walk < UTLIST_MAX_WALK) {\
                                                     lst->next = ((ele)->next);                  \
                                                 }                                               \
                                             }                                                   \
                                         }while(0)
 
 #define LIST_EXIST(head, ele, result)   do{ \
-                                            for (result = head; result; result = (result)->next) {      \
+                                            unsigned int _utlist_walk = 0U;                              \
+                                            for (result = head; result && _utlist_walk < UTLIST_MAX_WALK; \
+                                                 result = (result)->next, _utlist_walk++) {      \
                                                 if (result == ele) {    \
                                                     break;              \
                                                 }                       \
