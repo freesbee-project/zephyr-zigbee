@@ -29,14 +29,15 @@ joined first rejoins on its stored channel.
 Radios
 ******
 
-The stack runs its own MAC and sends raw frames through the radio driver API:
-
-- the TLSR8258 radio (``telink,tlsr8258-zb``), which hands received frames to
-  the stack directly;
-- any other IEEE 802.15.4 driver, which delivers received frames through a
-  dedicated L2 (:kconfig:option:`CONFIG_NET_L2_CUSTOM_IEEE802154`);
-- the ``zephyr,native-sim-socket-ieee802154`` driver, which connects
-  ``native_sim`` nodes through a medium on a localhost socket.
+The stack runs its own MAC. It sends raw frames through the IEEE 802.15.4 radio
+driver API and receives them through a dedicated L2
+(:kconfig:option:`CONFIG_NET_L2_CUSTOM_IEEE802154`), so every radio takes the
+same path and the driver needs no Zigbee-specific hooks. Zigbee needs
+:kconfig:option:`CONFIG_NET_L2_CUSTOM_IEEE802154` and a radio driver, and
+:kconfig:option:`CONFIG_IEEE802154_L2_PKT_INCL_FCS` must be off. This covers
+the TLSR8258 and TLSR8269 radios, the other SoC radios the module supports and
+the ``zephyr,native-sim-socket-ieee802154`` driver, which connects
+``native_sim`` nodes through a medium on a localhost socket.
 
 Host interface
 **************
