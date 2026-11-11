@@ -23,10 +23,6 @@
 #include "bdb/includes/bdb.h"
 #include "mac/includes/mac_trx_api.h"
 #include "mac/includes/tl_zb_mac.h"
-#include "ss/ss_zdoSecurityME.h"
-#include "zdo/zdo.h"
-#include "zdo/zdo_nwk_manager.h"
-#include "ss_security_flags.h"
 
 #include "zb_ed_sleep.h"
 
@@ -84,7 +80,7 @@ static bool zb_ed_sleep_has_pending_mac_work(void)
 	return (g_zbMacCtx.status != ZB_MAC_STATE_NORMAL) ||
 	       ((rf_busyFlag & busy_flags) != 0U) ||
 	       (mac_getTrxState() != MAC_TX_IDLE) || zb_MacStateBusy() ||
-	       (NEED_07() != NULL);
+	       mac_txBusy();
 }
 
 static bool zb_ed_sleep_ready(void)
@@ -107,7 +103,7 @@ static bool zb_ed_sleep_ready(void)
 	    (g_zbNwkCtx.user_state != NLME_IDLE) ||
 	    (g_bdbCtx.state != BDB_STATE_IDLE) ||
 	    (g_bdbAttrs.commissioningStatus == BDB_COMMISSION_STA_IN_PROGRESS) ||
-	    (NEED_18() == 0U) ||
+	    (ss_ib.securityLevel == 0U) ||
 	    !zdo_ifZdoNwkManagerIdle() ||
 	    /* Association is not secure-join completion: until the trust centre
 	     * delivers the network key zdo_startup_complete() is still waiting
@@ -115,10 +111,9 @@ static bool zb_ed_sleep_ready(void)
 	     * through that wait never receives the key.
 	     */
 	    !aps_ib.aps_authenticated ||
-	    (NEED_32()->NEED_13 != NULL) ||
-	    (NEED_32()->NEED_05 != NULL) ||
-	    (NEED_32()->NEED_03 != NULL) ||
-	    (NEED_32()->NEED_04 != NULL)) {
+	    zdo_discoveryActive() ||
+	    zdo_authWaitActive() ||
+	    zdo_rejoinBackoffActive()) {
 		zb_ed_sleep_rejected(ZB_ED_SLEEP_REJECT_NETWORK_BUSY);
 		return false;
 	}
@@ -138,7 +133,7 @@ static bool zb_ed_sleep_ready(void)
 		return false;
 	}
 
-	poll_evt = NEED_32()->pollEvt;
+	poll_evt = zdo_pollTimerGet();
 	if ((poll_evt == NULL) || !ev_timer_exist(poll_evt)) {
 		zb_ed_sleep_rejected(ZB_ED_SLEEP_REJECT_NO_DEADLINE);
 		return false;

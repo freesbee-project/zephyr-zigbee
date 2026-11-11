@@ -18,7 +18,6 @@
 #include "zb_common.h"
 #include "drv_nv.h"
 #include "drv_radio.h"
-#include "zbapi/zb_initialize.h"
 #include "zb_znp_internal.h"
 
 LOG_MODULE_DECLARE(zigbee_znp, CONFIG_ZIGBEE_LOG_LEVEL);

@@ -11,8 +11,6 @@
 #include "ev_timer.h"
 
 #include "aps/aps_api.h"
-#include "zdo/zdo.h"
-#include "zdo/zdo_nwk_manager.h"
 
 #include "zb_ed_sleep.h"
 
@@ -52,7 +50,7 @@ bool zb_ed_poll_fast_active(void)
 static void zb_ed_poll_rate_apply(uint32_t rate)
 {
 	if (zdo_af_get_syn_rate() != rate) {
-		(void)NEED_33(rate);
+		(void)zb_setPollRate(rate);
 	}
 }
 
@@ -61,7 +59,7 @@ void zb_ed_poll_service(void)
 	bool fast;
 
 	if ((g_zbNwkCtx.joined == 0U) || !aps_ib.aps_authenticated ||
-	    (NEED_32()->pollEvt == NULL) || (g_zbMacPib.rxOnWhenIdle != 0U)) {
+	    (zdo_pollTimerGet() == NULL) || (g_zbMacPib.rxOnWhenIdle != 0U)) {
 		return;
 	}
 
@@ -86,7 +84,7 @@ void zb_ed_poll_service(void)
 void zb_ed_poll_poll_now(void)
 {
 	/* The periodic poll keeps its interval; only this expiry is advanced. */
-	if (NEED_32()->pollEvt != NULL) {
-		(void)ev_timer_expire_in(NEED_32()->pollEvt, 1U);
+	if (zdo_pollTimerGet() != NULL) {
+		(void)ev_timer_expire_in(zdo_pollTimerGet(), 1U);
 	}
 }

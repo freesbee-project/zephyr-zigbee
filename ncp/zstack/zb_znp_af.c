@@ -12,8 +12,6 @@
 #include <zephyr/zigbee/zb_bootstrap.h>
 
 #include "zb_common.h"
-#include "aps/aps_data.h"
-#include "ss/ss_security_flags.h"
 #include "zb_znp_internal.h"
 
 LOG_MODULE_DECLARE(zigbee_znp, CONFIG_ZIGBEE_LOG_LEVEL);
@@ -218,7 +216,7 @@ static uint8_t aps_send(uint8_t addr_mode, const uint8_t *addr, uint8_t dst_ep, 
 	req.profile_id = src_profile(src_ep);
 	req.radius = radius;
 	req.apsCnt = aps_get_counter_value();
-	req.enableNWKsecurity = (NEED_18() != 0U);
+	req.enableNWKsecurity = (ss_ib.securityLevel != 0U);
 	req.tx_options = ((options & ZNP_AF_OPT_ACK_REQUEST) != 0U) ? APS_TX_OPT_ACK_TX : 0U;
 	*aps_cnt = req.apsCnt;
 

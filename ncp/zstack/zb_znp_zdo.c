@@ -17,10 +17,7 @@
 
 #include "zb_common.h"
 #include "ev_timer.h"
-#include "mac/mac.h"
-#include "nwk/nwk_routing.h"
 #include "nwk/includes/nwk_neighbor.h"
-#include "nwk/nwk_data.h"
 #include "aps/aps_api.h"
 #include "zb_znp_internal.h"
 
@@ -310,8 +307,8 @@ static void zdo_ext_route_chk(const uint8_t *d, uint8_t len)
 	dst = znp_get_u16(d);
 	znp_srsp_status(ZNP_SUBSYS_ZDO, 0x46U,
 			(dst == zb_getLocalShortAddr() ||
-			 NEED_10(dst) != NULL ||
-			 NEED_11(dst) != NULL)
+			 nwk_routeActive(dst) ||
+			 nwk_neTblGetByShortAddr(dst) != NULL)
 				? ZNP_ROUTING_SUCCESS
 				: ZNP_ROUTING_NO_ENTRY);
 }
@@ -426,7 +423,7 @@ static int channel_change_apply(void *arg)
 	g_zbMacPib.phyChannelCur = pending_channel;
 	g_zbNIB.updateId = pending_update_id;
 	zdo_nlmeChannelShift(pending_channel);
-	NEED_26();
+	nwk_beaconPayloadUpdate();
 
 	/* The host reads the new channel back from the NIB. */
 	LOG_INF("znp: network moved to channel %u", pending_channel);

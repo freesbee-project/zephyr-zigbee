@@ -14,11 +14,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/zigbee/zb_bootstrap.h>
 
-#include "mac/mac.h"
-#include "nwk/nwk_data.h"
-#include "ss/ss_zdoSecurityME.h"
 #include "zb_common.h"
-#include "zbapi/zb_initialize.h"
 #include "zb_znp_internal.h"
 
 LOG_MODULE_DECLARE(zigbee_znp, CONFIG_ZIGBEE_LOG_LEVEL);
@@ -62,7 +58,7 @@ static const uint8_t *active_key(uint8_t *seq)
 
 static bool key_is_set(const uint8_t *key)
 {
-	return !NEED_20(key);
+	return !ZB_IS_16BYTE_SECURITY_KEY_ZERO(key);
 }
 
 void znp_net_sync(void)
@@ -155,8 +151,8 @@ void znp_net_reset(void)
  */
 static void network_key_set(const uint8_t *key, uint8_t seq)
 {
-	NEED_22((uint8_t *)key, seq, TRUE);
-	NEED_23(seq);
+	ss_nwkKeyPut((const uint8_t *)key, seq);
+	ss_nwkKeyActivate(seq);
 	ss_ib.preConfiguredKeyType = SS_PRECONFIGURED_NOKEY;
 }
 
@@ -167,7 +163,7 @@ void znp_net_formation_config(void)
 	size_t n;
 
 	if (znp_nv_read(ZNP_NV_PRECFGKEY, 0U, v, 16U, &n) == ZNP_STATUS_SUCCESS && n == 16U &&
-	    !NEED_20(v) && !znp_all_ff(v, 16U)) {
+	    !ZB_IS_16BYTE_SECURITY_KEY_ZERO(v) && !znp_all_ff(v, 16U)) {
 		network_key_set(v, 0U);
 	}
 
@@ -237,7 +233,7 @@ void znp_net_apply_host(void)
 		}
 	}
 
-	NEED_26();
+	nwk_beaconPayloadUpdate();
 
 	/* The stack keeps what it was told only once it has written it down. */
 	zb_info_save(NULL);
