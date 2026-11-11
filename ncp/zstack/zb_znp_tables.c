@@ -13,7 +13,6 @@
 #include <zephyr/logging/log.h>
 
 #include "zb_common.h"
-#include "ss/ss_zdoSecurityME.h"
 #include "nwk/includes/nwk_addr_map.h"
 #include "nwk/includes/nwk_neighbor.h"
 #include "zb_znp_internal.h"
@@ -185,7 +184,7 @@ static bool device_add(uint16_t nwk, const uint8_t *ext, uint8_t rel)
 
 	/* A child is written to flash, so that its parent keeps it across a restart. */
 	if (n.relationship == NEIGHBOR_IS_CHILD) {
-		NEED_21(entry);
+		nwk_neighborStore(entry);
 	}
 
 	return true;
