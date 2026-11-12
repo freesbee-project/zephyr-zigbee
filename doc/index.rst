@@ -65,7 +65,10 @@ The ZNP interface keeps the network, the host's configuration items and the
 devices across a restart, answers the commands those hosts use to start and
 resume a network, join and interview devices, change the channel, add install
 codes, send data and read the device tables, and restores a backup written by
-the host. It is polled from the Zigbee thread, so it needs no UART interrupts.
+the host. It is polled from the Zigbee thread by default. A UART with a small receive
+FIFO can lose the end of a long request while the stack is busy;
+:kconfig:option:`CONFIG_ZIGBEE_NCP_ZSTACK_UART_IRQ` collects the bytes in the
+UART interrupt instead.
 
 The following are not supported:
 
