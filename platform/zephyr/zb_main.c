@@ -500,12 +500,9 @@ static void zb_core_bootstrap_once(void)
 		}
 		if (g_zbNwkCtx.joined && (g_zbMacPib.phyChannelCur >= 11U) &&
 		    (g_zbMacPib.phyChannelCur <= 26U)) {
-			uint32_t poll_rate = zdo_af_get_syn_rate();
+			uint32_t poll_rate = CONFIG_ZIGBEE_ED_POLL_INTERVAL_MS;
 
 			zb_ed_join_save_restored();
-			if (poll_rate == 0U) {
-				poll_rate = CONFIG_ZIGBEE_ED_POLL_INTERVAL_MS;
-			}
 			
 			zdo_af_set_syn_rate(0U);
 			zb_setPollRate(poll_rate);
