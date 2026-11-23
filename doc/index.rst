@@ -49,17 +49,26 @@ coordinator role, and the protocol is chosen with the options below:
 - :kconfig:option:`CONFIG_ZIGBEE_NCP_ZSTACK` (the default) emulates a Z-Stack
   3.0.x ZNP coordinator, which Zigbee2MQTT (``adapter: zstack``) and ZHA
   (zigpy-znp) drive;
+- :kconfig:option:`CONFIG_ZIGBEE_NCP_EZSP` emulates an EmberZNet coordinator
+  (EZSP version 13 over ASH), which Zigbee2MQTT (``adapter: ember``), ZHA
+  (bellows) and homed-zigbee drive;
 - :kconfig:option:`CONFIG_ZIGBEE_NCP_TELINK` speaks a subset of Telink's ZBHCI
   protocol.
 
-The application attaches the UART with ``zb_znp_init()`` (or
-``zb_zbhci_uart_init()``) and calls ``zb_znp_bdb_commissioning_status()`` from
+The application attaches the UART with ``zb_znp_init()``, ``zb_ezsp_init()`` or
+``zb_zbhci_uart_init()`` and calls ``zb_znp_bdb_commissioning_status()`` or
+``zb_ezsp_bdb_commissioning_status()`` from
 ``zb_platform_app_bdb_commissioning_status()``. The host forms the network,
 registers the endpoints it serves and interviews the devices, so the
 application must not start commissioning or register those endpoints itself.
 Nothing else may write to the UART: turn the console and logging off.
 ``zigbee_shell`` shows this with ``coordinator_znp.conf`` and the board
 overlays, which name the UART as the ``zigbee,ncp-uart`` chosen node.
+
+The EZSP interface answers the commands those hosts use to start a network,
+manage devices and exchange APS data, and answers the others with an
+``invalidCommand`` error. It receives from the UART in the interrupt when
+:kconfig:option:`CONFIG_ZIGBEE_NCP_EZSP_UART_IRQ` is set.
 
 The ZNP interface keeps the network, the host's configuration items and the
 devices across a restart, answers the commands those hosts use to start and
@@ -70,7 +79,7 @@ FIFO can lose the end of a long request while the stack is busy;
 :kconfig:option:`CONFIG_ZIGBEE_NCP_ZSTACK_UART_IRQ` collects the bytes in the
 UART interrupt instead.
 
-The following are not supported:
+The following are not supported by the ZNP interface:
 
 - keys installed from install codes are not restored from a backup, and a
   restored associated device is taken as a sleepy end device until it
@@ -88,7 +97,7 @@ Samples
 - :zephyr:code-sample:`zigbee_node` joins a network as an end device or a
   router.
 - :zephyr:code-sample:`zigbee_native_sim_socket` runs an end device, router or
-  coordinator on ``native_sim``, the coordinator with either host protocol.
+  coordinator on ``native_sim``, the coordinator with any of the host protocols.
 - :zephyr:code-sample:`zigbee_light`, :zephyr:code-sample:`zigbee_switch` and
   :zephyr:code-sample:`zigbee_contact_sensor` are a dimmable light, an on/off
   switch and an IAS contact sensor.
