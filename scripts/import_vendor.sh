@@ -29,6 +29,11 @@
 # produced by scripts/rename_vendor.py, so re-run that script instead of
 # resolving conflicts in it.
 #
+# The scripts are written for the module layout (the stack at the repository
+# root). The import commits predate it and carry older copies, so when
+# refreshing an import commit, check it out, copy this script and
+# vendor-sdk-files.txt over the old ones, run it and amend.
+#
 # With --check nothing is copied: the tree is compared against both upstreams
 # and every file that differs is listed, which on the import commits
 # themselves must be none.
