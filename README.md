@@ -7,9 +7,9 @@ back ends) as an out-of-tree Zephyr module, with samples and tests.
 
 Add the module to a west manifest:
 
-    - name: zephyr-zigbee
+    - name: freesbee-zigbee
       url: <this repository>
-      path: modules/lib/zephyr-zigbee
+      path: modules/lib/freesbee-zigbee
 
 or point a build at a checkout:
 
