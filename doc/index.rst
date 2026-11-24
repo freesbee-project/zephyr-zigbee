@@ -107,8 +107,8 @@ Samples
 Imported sources
 ****************
 
-``subsys/zigbee`` imports two upstreams unchanged with
-``scripts/zigbee/import_vendor.sh``:
+The module imports two upstreams unchanged with
+``scripts/import_vendor.sh``:
 
 - the open part of the Telink Zigbee SDK (``tl_zigbee_sdk``): the cluster
   library, Green Power, BDB, OTA and the SDK's common and OS headers;
@@ -150,3 +150,17 @@ are deliberate departures from the vendor behavior:
    * - ``zdo_nlme_join_indication()``
      - Records the child's address pair before authentication, and on a
        router sends the transport key through the parent.
+
+BabbleSim
+*********
+
+The socket samples can also use the nRF52 BabbleSim radio. From a configured
+west workspace, ``scripts/bsim/run_zigbee_join.sh`` builds the BabbleSim PHY and
+channel components and the coordinator, router and end-device applications of
+``samples/native_sim_socket`` for ``nrf52_bsim``, runs them on one simulated
+channel and checks that all three report joining the same network.
+
+Set ``BSIM_SIM_LENGTH`` to change the simulation duration in microseconds
+(default: ``60e6``). Build output and per-node logs are stored under
+``/tmp/zephyr-zigbee-bsim`` by default; set ``BSIM_ZIGBEE_BUILD_PATH`` to use
+another directory.
