@@ -5,7 +5,8 @@
 set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-zephyr_base=${ZEPHYR_BASE:-$(CDPATH= cd -- "$script_dir/../.." && pwd)}
+module_dir=$(CDPATH= cd -- "$script_dir/../.." && pwd)
+zephyr_base=${ZEPHYR_BASE:?ZEPHYR_BASE must point at the Zephyr tree}
 workspace=$(CDPATH= cd -- "$zephyr_base/.." && pwd)
 bsim_root=${BSIM_ROOT_PATH:-$workspace/tools/bsim}
 bsim_out=${BSIM_OUT_PATH:-$bsim_root}
@@ -63,7 +64,7 @@ fi
 
 build_app() {
 	name=$1
-	app=$zephyr_base/samples/zigbee/native_sim_socket
+	app=$module_dir/samples/native_sim_socket
 	build_dir=$build_root/$name
 	conf_file=$app/prj.conf
 	extra_conf_file=$app/prj_bsim.conf

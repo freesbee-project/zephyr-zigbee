@@ -8,7 +8,7 @@
  * EZSP NCP interface. The CRC,
  * RST, RSTACK and randomization vectors are the examples of Silicon Labs UG101.
  *
- * Run: west twister -T tests/subsys/zigbee/ezsp -p native_sim/native/64
+ * Run: west twister -T tests/ezsp -p native_sim/native/64
  */
 
 #include <errno.h>

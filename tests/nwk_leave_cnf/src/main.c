@@ -14,10 +14,10 @@
  * request of the coordinator, zb_factoryReset()) stayed in its network, with the network in
  * the NV.
  *
- * Run: west twister -T tests/subsys/zigbee/nwk_leave_cnf -p native_sim/native/64
+ * Run: west twister -T tests/nwk_leave_cnf -p native_sim/native/64
  * or, with no west workspace (the Zephyr tree may be read-only):
  *   ZEPHYR_TOOLCHAIN_VARIANT=host cmake -GNinja -DBOARD=native_sim/native/64 \
- *       -DUSER_CACHE_DIR=<build>/cache tests/subsys/zigbee/nwk_leave_cnf && ninja &&
+ *       -DUSER_CACHE_DIR=<build>/cache tests/nwk_leave_cnf && ninja &&
  *       ./zephyr/zephyr.exe
  * The mutation check: make nwk_leaveCnfAddr() return the invalid address for a broadcast, two
  * tests fail.

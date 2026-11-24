@@ -40,7 +40,7 @@ other press, so the command leaves a few tens of milliseconds after it.
 
 .. code-block:: console
 
-   west build -b dt_xt_zb1_devkit samples/zigbee/switch -- -DEXTRA_CONF_FILE=sleepy_deep.conf
+   west build -b dt_xt_zb1_devkit samples/switch -- -DEXTRA_CONF_FILE=sleepy_deep.conf
 
 The device does not sleep while ``sw0`` is held.
 
@@ -49,4 +49,4 @@ Building
 
 .. code-block:: console
 
-   west build -b tlsr8258_tb03f/tlsr8258 samples/zigbee/switch
+   west build -b tlsr8258_tb03f/tlsr8258 samples/switch

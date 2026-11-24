@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(task_post_queue)
 
-set(ZIGBEE_DIR ${ZEPHYR_BASE}/subsys/zigbee)
+set(ZIGBEE_DIR ${ZEPHYR_ZIGBEE_MODULE_DIR})
 
 target_sources(app PRIVATE
   src/main.c

@@ -16,7 +16,7 @@ carries a vendor name:
 Not renamed: include file names (tl_common.h, tl_platform.h, tl_zb_mac.h,
 tl_zb_mac_pib.h) and the upstream name tl_zigbee_sdk.
 
-It runs after scripts/zigbee/import_vendor.sh and the adaptation commits: the
+It runs after scripts/import_vendor.sh and the adaptation commits: the
 import commits stay verbatim, and the rename is the last commit on top. The
 script is idempotent and refuses to run if a new name already exists.
 
@@ -28,7 +28,7 @@ import re
 import subprocess
 import sys
 
-ROOTS = ("subsys/zigbee", "samples/zigbee", "tests/subsys/zigbee")
+ROOTS = (".",)
 SUFFIXES = (".c", ".h")
 
 TYPES = {

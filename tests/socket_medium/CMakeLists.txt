@@ -8,10 +8,10 @@ project(socket_medium)
 
 target_sources(testbinary PRIVATE
   main.c
-  ${ZEPHYR_BASE}/tests/subsys/zigbee/common/zb_native_sim_socket_medium.c
+  ${ZEPHYR_BASE}/tests/common/zb_native_sim_socket_medium.c
 )
 
 target_include_directories(testbinary PRIVATE
-  ${ZEPHYR_BASE}/tests/subsys/zigbee/common
-  ${ZEPHYR_BASE}/subsys/zigbee/include
+  ${ZEPHYR_BASE}/tests/common
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/include
 )

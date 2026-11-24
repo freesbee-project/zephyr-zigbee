@@ -31,4 +31,4 @@ Building
 
 .. code-block:: console
 
-   west build -b tlsr8258_tb03f/tlsr8258 samples/zigbee/contact_sensor
+   west build -b tlsr8258_tb03f/tlsr8258 samples/contact_sensor

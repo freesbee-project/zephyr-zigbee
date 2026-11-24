@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
 # SPDX-License-Identifier: Apache-2.0
 
+if(NOT CONFIG_ZIGBEE)
+  return()
+endif()
+
 # Only expose the public Zephyr-facing include dir globally.
 # SDK-internal dirs (common, os, mac/includes, etc.) are library-private
 # to avoid shadowing standard headers (e.g. common/string.h vs <string.h>).

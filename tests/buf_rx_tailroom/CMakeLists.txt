@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(buf_rx_tailroom)
 
-set(ZIGBEE_DIR ${ZEPHYR_BASE}/subsys/zigbee)
+set(ZIGBEE_DIR ${ZEPHYR_ZIGBEE_MODULE_DIR})
 
 # The Zigbee Kconfig is not built here: the size of the snapshot pool is a test parameter.
 set(ZIGBEE_TEST_RX_SNAPSHOTS 0 CACHE STRING "Size of the received frame snapshot pool")

@@ -29,7 +29,7 @@ Building and Running
 Build an end device:
 
 .. zephyr-app-commands::
-   :zephyr-app: samples/zigbee/native_sim_socket
+   :zephyr-app: samples/native_sim_socket
    :board: native_sim/native/64
    :goals: build
    :compact:
@@ -37,7 +37,7 @@ Build an end device:
 Build a router:
 
 .. zephyr-app-commands::
-   :zephyr-app: samples/zigbee/native_sim_socket
+   :zephyr-app: samples/native_sim_socket
    :board: native_sim/native/64
    :gen-args: -DEXTRA_CONF_FILE=router.conf -DEXTRA_DTC_OVERLAY_FILE=router.overlay
    :goals: build
@@ -48,7 +48,7 @@ acting as a coordinator itself:
 
 .. code-block:: console
 
-   tests/subsys/zigbee/host_socket_coordinator/run_daemon.sh --bind-port 19011
+   tests/host_socket_coordinator/run_daemon.sh --bind-port 19011
 
 Then start each node. The medium address and the node id can be overridden
 on the command line:

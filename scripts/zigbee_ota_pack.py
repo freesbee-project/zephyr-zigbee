@@ -6,7 +6,7 @@
 
 The output carries one "upgrade image" sub-element and no optional header
 fields. image_type, manufacturer and file_version must match the
-ota_preamble_t of the running firmware (see samples/zigbee/zigbee_shell).
+ota_preamble_t of the running firmware (see samples/zigbee_shell).
 """
 
 import argparse

@@ -25,4 +25,4 @@ Building and running
 
 .. code-block:: console
 
-   west build -b ecb02c samples/zigbee/ieee802154_sniffer
+   west build -b ecb02c samples/ieee802154_sniffer

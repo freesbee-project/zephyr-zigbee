@@ -26,7 +26,7 @@
 # tree reverts those adaptations: that is the intended flow. Re-run it, amend
 # the matching import commit, then rebase the adaptation commits back on top.
 # The last of them is the rename of the vendor types and identifiers; it is
-# produced by scripts/zigbee/rename_vendor.py, so re-run that script instead of
+# produced by scripts/rename_vendor.py, so re-run that script instead of
 # resolving conflicts in it.
 #
 # With --check nothing is copied: the tree is compared against both upstreams
@@ -54,8 +54,8 @@ fi
 sdk=$1
 lzb=$2
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-zephyr_base=$(CDPATH= cd -- "$here/../.." && pwd)
-dest=$zephyr_base/subsys/zigbee
+zephyr_base=$(CDPATH= cd -- "$here/.." && pwd)
+dest=$zephyr_base
 list=$here/vendor-sdk-files.txt
 
 for d in "$sdk/zigbee" "$lzb/src"; do

@@ -11,7 +11,7 @@
  * after the buffer, or a block of the snapshot pool), not from the start of the buffer.
  *
  * Run (the inline copy; the pool with -DZIGBEE_TEST_RX_SNAPSHOTS=4):
- *   west twister -T tests/subsys/zigbee/buf_rx_tailroom -p native_sim/native/64
+ *   west twister -T tests/buf_rx_tailroom -p native_sim/native/64
  */
 
 #include <zephyr/ztest.h>

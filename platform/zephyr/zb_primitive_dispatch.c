@@ -102,7 +102,7 @@ void af_dataCnfHandler(void *arg)
  * Each indicate handler owns the buffer when it is done; if no handler
  * matches we free the buffer ourselves so the slab pool does not leak.
  *
- * Cluster IDs are from subsys/zigbee/zdo/zdp.h. Responses (bit 15 set)
+ * Cluster IDs are from zdo/zdp.h. Responses (bit 15 set)
  * are handed to the registered ZDP response callback.
  */
 #include "zdo/zdp.h"

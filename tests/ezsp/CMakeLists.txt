@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(ezsp)
 
-set(EZSP_DIR ${ZEPHYR_BASE}/subsys/zigbee/ncp/ezsp)
+set(EZSP_DIR ${ZEPHYR_ZIGBEE_MODULE_DIR}/ncp/ezsp)
 
 target_sources(app PRIVATE
   src/main.c

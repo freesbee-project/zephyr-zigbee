@@ -5,7 +5,7 @@
 /*
  * Zephyr ZDO/AF platform glue for the full libzigbee stack.
  *
- * zdo_cfg_attributes itself is declared in subsys/zigbee/zdo/zdo.c (the
+ * zdo_cfg_attributes itself is declared in zdo/zdo.c (the
  * libzigbee port). zdo.c only declares it — it leaves the struct
  * zero-initialized, which makes zdo_nwkDiscoveryStart() return
  * ZDO_NOT_PERMITTED because config_nwk_scan_attempts == 0.
