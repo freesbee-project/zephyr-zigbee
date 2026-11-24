@@ -89,6 +89,8 @@ config ZIGBEE_CALLBACK_QUEUE_DEPTH
 
 config ZIGBEE_BUF_POOL_NUM
 	int "Number of Zigbee buffers"
+	# 32 KB of SRAM: trim the stack to fit.
+	default 14 if SOC_SERIES_TLSR826X
 	default 0
 	range 0 64
 	help
@@ -97,6 +99,7 @@ config ZIGBEE_BUF_POOL_NUM
 
 config ZIGBEE_TIMER_EVENT_NUM
 	int "Number of software timer events"
+	default 16 if SOC_SERIES_TLSR826X
 	default 24
 	range 8 64
 	help
@@ -105,6 +108,8 @@ config ZIGBEE_TIMER_EVENT_NUM
 
 config ZIGBEE_L2_RX_DEPTH
 	int "Depth of the receive frame queue"
+	# The TLSR8269 driver queues 4 frames, so 4 here cannot truncate a burst.
+	default 4 if SOC_SERIES_TLSR826X
 	default 16
 	range 1 64
 	help
@@ -113,21 +118,6 @@ config ZIGBEE_L2_RX_DEPTH
 	  carries the association response and the transport key, so keep it at
 	  least as deep as the burst of the driver. Each entry costs about 127
 	  bytes of RAM.
-
-config ZIGBEE_RADIO_ACK_FP_UNKNOWN
-	bool
-	help
-	  The radio driver does not pass the Frame Pending bit of a received ACK
-	  to ieee802154_handle_ack(), so the MAC cannot tell from it whether the
-	  parent holds data. Selected by the drivers concerned.
-
-config ZIGBEE_RADIO_PORT_RX_POLLED
-	bool
-	help
-	  The radio driver has no receive thread: the Zigbee thread drains it
-	  through zb_radio_port_rx_service() and the driver wakes it through the
-	  function given to zb_radio_port_rx_notify_set(). Selected by the
-	  drivers concerned, which provide both functions.
 
 config ZIGBEE_RX_SNAPSHOTS
 	int "Receive frame snapshots shared by the Zigbee buffers"
@@ -619,6 +609,7 @@ config ZIGBEE_OTA_CONFIRM_DELAY_S
 
 config ZIGBEE_MANUFACTURER_CODE
 	hex "Manufacturer code"
+	default 0x1141 if SOC_FAMILY_TELINK_TLSR
 	default 0x1002 if SOC_FAMILY_SILABS_S1 || SOC_FAMILY_SILABS_S2
 	default 0x131B if SOC_FAMILY_ESPRESSIF_ESP32
 	default 0x1279 if SOC_FAMILY_NORDIC_NRF
@@ -646,6 +637,7 @@ config ZIGBEE_WWAH
 config ZIGBEE_MAC_CLOCK_HW_CYCLES
 	bool "Count the MAC deadlines in cycles of the hardware counter"
 	depends on ZIGBEE_RADIO_PORT_GENERIC
+	default y if SOC_FAMILY_TELINK_TLSR
 	help
 	  The MAC measures its deadlines in microseconds taken from the kernel
 	  tick. Select this when the tick is too coarse for them, as with a
@@ -674,6 +666,7 @@ config ZIGBEE_AES_ENGINE
 
 config ZIGBEE_AES_HW_DECRYPT
 	bool
+	default y if CRYPTO_TLSR8258 || CRYPTO_ESP32_AES
 	help
 	  The AES engine also decrypts, so the software cipher is not needed.
 	  Selected by the engine drivers that run both directions.

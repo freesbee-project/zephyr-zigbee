@@ -44,12 +44,21 @@ uint32_t zb_radio_l2_rx_drop_count(void)
 	return (uint32_t)atomic_get(&zb_l2_rx_drops);
 }
 
+#ifdef CONFIG_IEEE802154_RX_POLLED
+static void zb_l2_rx_notify(const struct device *dev)
+{
+	ARG_UNUSED(dev);
+
+	zb_platform_wake();
+}
+#endif
+
 void zb_radio_l2_register_rx_sink(zb_radio_port_rx_sink_t sink)
 {
 	rx_sink = sink;
-#ifdef CONFIG_ZIGBEE_RADIO_PORT_RX_POLLED
+#ifdef CONFIG_IEEE802154_RX_POLLED
 	/* The Zigbee thread drains the driver, so the interrupt only wakes it. */
-	zb_radio_port_rx_notify_set(zb_platform_wake);
+	ieee802154_rx_notify_set(DEVICE_DT_GET(DT_CHOSEN(zephyr_ieee802154)), zb_l2_rx_notify);
 #endif
 }
 
@@ -64,8 +73,8 @@ void zb_radio_l2_rx_poll(void)
 		return;
 	}
 
-#ifdef CONFIG_ZIGBEE_RADIO_PORT_RX_POLLED
-	zb_radio_port_rx_service();
+#ifdef CONFIG_IEEE802154_RX_POLLED
+	ieee802154_rx_service(DEVICE_DT_GET(DT_CHOSEN(zephyr_ieee802154)));
 #endif
 	while (k_msgq_get(&zb_l2_rx_queue, &frame, K_NO_WAIT) == 0) {
 		view.len = frame.len;

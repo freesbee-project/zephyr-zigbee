@@ -422,8 +422,8 @@ void zb_radio_note_tx_frame(const uint8_t *frame)
  */
 #define ZB_RADIO_TX_DONE_NO_ACK ((void *)1)
 
-/* See CONFIG_ZIGBEE_RADIO_ACK_FP_UNKNOWN. */
-#define ZB_RADIO_ACK_FRAME_PENDING_UNKNOWN IS_ENABLED(CONFIG_ZIGBEE_RADIO_ACK_FP_UNKNOWN)
+/* See CONFIG_IEEE802154_ACK_FP_UNKNOWN. */
+#define ZB_RADIO_ACK_FRAME_PENDING_UNKNOWN IS_ENABLED(CONFIG_IEEE802154_ACK_FP_UNKNOWN)
 
 static bool zb_radio_psdu_is_data_request(const uint8_t *psdu, uint8_t psdu_len)
 {
