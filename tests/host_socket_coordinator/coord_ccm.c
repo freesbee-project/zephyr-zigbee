@@ -6,7 +6,7 @@
 /*
  * Self-contained AES-128 + CCM* for the host coordinator daemon. The AES core
  * is a compact textbook implementation (encrypt only); the CCM* layer is a
- * straight port of subsys/zigbee/common/zb_minimal_ccm.c (L=2, 4-byte MIC) so
+ * straight port of common/zb_minimal_ccm.c (L=2, 4-byte MIC) so
  * it produces byte-identical output to the device's NWK security.
  */
 #include <string.h>

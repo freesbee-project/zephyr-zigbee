@@ -8,12 +8,12 @@ project(zigbee_nv)
 
 target_sources(app PRIVATE
   src/main.c
-  ${ZEPHYR_BASE}/subsys/zigbee/platform/zephyr/drv_nv_zephyr.c
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/platform/zephyr/drv_nv_zephyr.c
 )
 
 target_include_directories(app PRIVATE
-  ${ZEPHYR_BASE}/subsys/zigbee/include
-  ${ZEPHYR_BASE}/subsys/zigbee/platform/zephyr
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/include
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/platform/zephyr
 )
 
 # drv_nv_zephyr.c logs through the Zigbee log module; register it here

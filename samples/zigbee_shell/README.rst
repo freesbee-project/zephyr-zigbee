@@ -44,11 +44,11 @@ to enable the SoC's soft-off power state:
 
 .. code-block:: console
 
-   west build -b esp32h2_devkitm/esp32h2 samples/zigbee/zigbee_shell -- \
+   west build -b esp32h2_devkitm/esp32h2 samples/zigbee_shell -- \
      -DEXTRA_CONF_FILE=sleepy_deep.conf \
      -DEXTRA_DTC_OVERLAY_FILE=sleepy_deep_esp32h2.overlay
 
-   west build -b esp32c6_devkitc/esp32c6/hpcore samples/zigbee/zigbee_shell -- \
+   west build -b esp32c6_devkitc/esp32c6/hpcore samples/zigbee_shell -- \
      -DEXTRA_CONF_FILE=sleepy_deep.conf \
      -DEXTRA_DTC_OVERLAY_FILE=sleepy_deep_esp32c6.overlay
 
@@ -66,7 +66,7 @@ build enables a USB shell on the router:
 
 .. code-block:: console
 
-   west build -b promicro_nrf52840/nrf52840/uf2 samples/zigbee/zigbee_shell -- \
+   west build -b promicro_nrf52840/nrf52840/uf2 samples/zigbee_shell -- \
      -DEXTRA_CONF_FILE="router.conf;promicro_usb_shell.conf" \
      -DEXTRA_DTC_OVERLAY_FILE=promicro_nosd.overlay -DCONFIG_ZIGBEE_STACK_SIZE=4096
 
@@ -79,7 +79,7 @@ For a sleepy end device with USB shell and CPU load logging, use:
 
 .. code-block:: console
 
-   west build -b promicro_nrf52840/nrf52840/uf2 samples/zigbee/zigbee_shell -- \
+   west build -b promicro_nrf52840/nrf52840/uf2 samples/zigbee_shell -- \
      -DEXTRA_CONF_FILE="promicro_usb_shell.conf;promicro_ed_usb.conf" \
      -DEXTRA_DTC_OVERLAY_FILE="promicro_nosd.overlay;promicro_ed_usb.overlay"
 
@@ -91,7 +91,7 @@ To build a coordinator with one USB ZNP port instead, use:
 
 .. code-block:: console
 
-   west build -b promicro_nrf52840/nrf52840/uf2 samples/zigbee/zigbee_shell -- \
+   west build -b promicro_nrf52840/nrf52840/uf2 samples/zigbee_shell -- \
      -DEXTRA_CONF_FILE="coordinator_znp.conf;promicro_znp_usb.conf" \
      -DEXTRA_DTC_OVERLAY_FILE="promicro_nosd.overlay;promicro_znp_usb.overlay"
 
@@ -118,9 +118,9 @@ the serial recovery over USB and the flash state fix of ``mcuboot/wbfix``:
 .. code-block:: console
 
    west build -b weact_stm32wb55_core bootloader/mcuboot/boot/zephyr -d build-boot -- \
-     -DEXTRA_CONF_FILE=$PWD/samples/zigbee/zigbee_shell/mcuboot/weact_stm32wb55_core.conf \
-     -DEXTRA_DTC_OVERLAY_FILE=$PWD/samples/zigbee/zigbee_shell/mcuboot/weact_stm32wb55_core.overlay \
-     -DZEPHYR_EXTRA_MODULES=$PWD/samples/zigbee/zigbee_shell/mcuboot/wbfix
+     -DEXTRA_CONF_FILE=$PWD/samples/zigbee_shell/mcuboot/weact_stm32wb55_core.conf \
+     -DEXTRA_DTC_OVERLAY_FILE=$PWD/samples/zigbee_shell/mcuboot/weact_stm32wb55_core.overlay \
+     -DZEPHYR_EXTRA_MODULES=$PWD/samples/zigbee_shell/mcuboot/wbfix
 
 Flash it at 0x08000000 through the ROM DFU bootloader (BOOT button held while resetting)
 and the signed application at 0x08014000. After that the board is updated without the
@@ -133,7 +133,7 @@ Building and Running
 ********************
 
 .. zephyr-app-commands::
-   :zephyr-app: samples/zigbee/zigbee_shell
+   :zephyr-app: samples/zigbee_shell
    :board: esp32c6_devkitc/esp32c6/hpcore
    :goals: build flash
    :compact:

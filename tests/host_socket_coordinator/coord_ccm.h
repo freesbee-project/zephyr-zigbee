@@ -6,7 +6,7 @@
 /*
  * Self-contained AES-128 + CCM* for the host coordinator daemon (no Zephyr /
  * no external crypto lib). Mirrors the Zigbee NWK security used by the device
- * (subsys/zigbee/common/zb_minimal_ccm.c): CCM* with L=2 and a 4-byte MIC.
+ * (common/zb_minimal_ccm.c): CCM* with L=2 and a 4-byte MIC.
  */
 #pragma once
 

@@ -17,13 +17,13 @@ out="${TMPDIR:-/tmp}/zephyr-zigbee-host-socket-coordinator-daemon"
 cc="${CC:-cc}"
 
 "$cc" -std=c17 -Wall -Wextra -Werror \
-	-Isubsys/zigbee/include -Itests/subsys/zigbee/common \
-	-Itests/subsys/zigbee/host_socket_coordinator \
-	tests/subsys/zigbee/host_socket_coordinator/daemon_main.c \
-	tests/subsys/zigbee/host_socket_coordinator/coord_logic.c \
-	tests/subsys/zigbee/host_socket_coordinator/coord_ccm.c \
-	tests/subsys/zigbee/common/zb_native_sim_socket_medium.c \
-	tests/subsys/zigbee/common/zb_native_sim_socket_medium_model.c \
+	-Iinclude -Itests/common \
+	-Itests/host_socket_coordinator \
+	tests/host_socket_coordinator/daemon_main.c \
+	tests/host_socket_coordinator/coord_logic.c \
+	tests/host_socket_coordinator/coord_ccm.c \
+	tests/common/zb_native_sim_socket_medium.c \
+	tests/common/zb_native_sim_socket_medium_model.c \
 	-o "$out"
 
 exec "$out" "$@"
