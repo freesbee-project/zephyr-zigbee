@@ -8,9 +8,9 @@ project(radio_adapter_map)
 
 target_sources(testbinary PRIVATE
   main.c
-  ${ZEPHYR_BASE}/subsys/zigbee/platform/zephyr/drv_radio_map.c
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/platform/zephyr/drv_radio_map.c
 )
 
 target_include_directories(testbinary PRIVATE
-  ${ZEPHYR_BASE}/subsys/zigbee/platform/zephyr
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/platform/zephyr
 )

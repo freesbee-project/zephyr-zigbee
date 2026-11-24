@@ -17,8 +17,8 @@ endif()
 
 target_include_directories(app PRIVATE
   ../zigbee_shell/src
-  ${ZEPHYR_BASE}/subsys/zigbee
-  ${ZEPHYR_BASE}/subsys/zigbee/include
-  ${ZEPHYR_BASE}/subsys/zigbee/common/includes
-  ${ZEPHYR_BASE}/subsys/zigbee/platform/zephyr
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/include
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/common/includes
+  ${ZEPHYR_ZIGBEE_MODULE_DIR}/platform/zephyr
 )
