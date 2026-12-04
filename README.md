@@ -17,7 +17,7 @@ or point a build at a checkout:
 
 Then set `CONFIG_ZIGBEE=y`. The module needs the Zephyr tree with the
 Zigbee radio ports (`ZIGBEE_RADIO_PORT_*`) in the IEEE 802.15.4 drivers,
-i.e. the `zephyr-802.15.4` branch of the Zephyr fork.
+i.e. the `ieee802154` branch of freesbee-project/zephyr.
 
 ## Layout
 
