@@ -19,6 +19,7 @@
 #include <zephyr/zigbee/zb_bootstrap.h>
 #include <zephyr/zigbee/zb_channel.h>
 #include <zephyr/zigbee/zb_config.h>
+#include <zephyr/zigbee/zb_search.h>
 
 #if !defined(ZDO_ZCL_STUBS_H_)
 /*
@@ -99,6 +100,13 @@ static int app_bdb_commissioning_retry(void *data)
 	ARG_UNUSED(data);
 	commissioning_retry_timer = NULL;
 
+	if (!joined && !zb_search_active()) {
+		/* the window is closed (or was never opened): leave it, nothing to retry */
+		commissioning_start_requested = false;
+		leave_recommission_pending = false;
+		return -1;
+	}
+
 	if (leave_recommission_pending) {
 		if (!bdb_runtime_ready || joined || commissioning_start_requested) {
 			app_bdb_commissioning_retry_schedule();
@@ -156,8 +164,24 @@ void zb_platform_app_runtime_reset(void)
 	bdb_runtime_ready = false;
 	leave_recommission_pending = false;
 	commissioning_retry_timer = NULL;
+	zb_search_runtime_reset();
 #endif
 }
+
+/* ------------------------------------------------------------------ */
+/* Search window                                                       */
+/* ------------------------------------------------------------------ */
+
+#if defined(CONFIG_ZIGBEE_BDB) && defined(CONFIG_ZIGBEE_SEARCH_WINDOW)
+/* A window opened by zb_search_start(): search at once. */
+void zb_search_hook_started(void)
+{
+	commissioning_start_requested = false;
+	if (!zb_isDeviceJoinedNwk() && bdb_runtime_ready) {
+		app_bdb_start_commissioning();
+	}
+}
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Public API                                                          */
@@ -211,6 +235,7 @@ void app_bdb_bootstrap_ready(void)
 
 		if (err == 0) {
 			bdb_runtime_ready = true;
+			zb_search_at_start(joined);
 			if (joined && idle && APP_BDB_ROLE_ED) {
 				app_bdb_activate_poll_rate();
 			}
@@ -239,7 +264,7 @@ bool app_bdb_should_start_commissioning(void)
 	if (!bdb_runtime_ready) {
 		return false;
 	}
-	if (commissioning_start_requested) {
+	if (commissioning_start_requested || !zb_search_active()) {
 		return false;
 	}
 
@@ -274,6 +299,10 @@ void app_bdb_start_commissioning(void)
 		return;
 	}
 
+	if (!zb_search_active()) {
+		return;
+	}
+
 #if defined(CONFIG_ZIGBEE_COORDINATOR)
 	status = zb_platform_bdb_network_formation_start();
 #else
@@ -302,8 +331,15 @@ void app_bdb_network_left(void)
 {
 #if defined(CONFIG_ZIGBEE_BDB)
 	commissioning_start_requested = false;
-	leave_recommission_pending = true;
 	app_bdb_commissioning_retry_cancel();
+	/*
+	 * The device is out of the network, as after a reset to defaults: it searches for another one,
+	 * in a window (the service action has opened it already).
+	 */
+	if (!zb_search_active()) {
+		zb_search_open(ZB_SEARCH_WINDOW_MS);
+	}
+	leave_recommission_pending = true;
 	app_bdb_commissioning_retry_schedule();
 #endif
 }
@@ -363,6 +399,7 @@ void app_bdb_commissioning_status(uint8_t status, bool joinedNetwork)
 {
 #if defined(CONFIG_ZIGBEE_BDB)
 	if (joinedNetwork) {
+		zb_search_stop();
 		if (APP_BDB_ROLE_ED) {
 			app_bdb_activate_poll_rate();
 		}
@@ -393,6 +430,7 @@ void app_bdb_commissioning_status(uint8_t status, bool joinedNetwork)
 	}
 
 	if (zb_isDeviceJoinedNwk()) {
+		zb_search_stop();
 		if (APP_BDB_ROLE_ED) {
 			app_bdb_activate_poll_rate();
 		}
@@ -409,6 +447,9 @@ void app_bdb_commissioning_status(uint8_t status, bool joinedNetwork)
 	}
 
 	commissioning_start_requested = false;
+	if (!zb_search_active()) {
+		return;     /* the window closed while this attempt ran */
+	}
 	if (APP_BDB_ROLE_ROUTER) {
 		LOG_INF("zigbee_shell router commissioning pending (bdb status: 0x%02x), retry "
 			"scheduled",

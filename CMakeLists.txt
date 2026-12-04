@@ -241,6 +241,7 @@ endif()
 
 zephyr_library_sources_ifdef(CONFIG_ZIGBEE_BDB bdb/bdb.c bdb/bdb_base.c)
 zephyr_library_sources_ifdef(CONFIG_ZIGBEE_BDB platform/zephyr/zb_bdb_bootstrap.c)
+zephyr_library_sources_ifdef(CONFIG_ZIGBEE_SEARCH_WINDOW platform/zephyr/zb_search.c)
 zephyr_library_sources_ifdef(CONFIG_ZIGBEE_ZBHCI_UART
   ncp/zbhci/zb_zbhci_uart.c
   ncp/zbhci/zb_zbhci_cmd.c

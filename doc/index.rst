@@ -26,6 +26,22 @@ application can override the mask at run time through
 ``zb_platform_app_get_join_profile()``. A node that is already
 joined first rejoins on its stored channel.
 
+Search window
+*************
+
+By default a node that is out of a network searches until it joins. With
+:kconfig:option:`CONFIG_ZIGBEE_SEARCH_WINDOW` it searches only while a window is open, so a
+battery device sleeps the rest of the time and does not join the first network that permits it.
+The application opens the window with ``zb_search_start()`` from
+``<zephyr/zigbee/zb_search.h>``, for example on a long press of a button. The window closes when
+:kconfig:option:`CONFIG_ZIGBEE_SEARCH_WINDOW_MS` is over or when the node joins.
+:kconfig:option:`CONFIG_ZIGBEE_SEARCH_AT_POWER_ON` opens it once when the power is applied and
+there is no network, and :kconfig:option:`CONFIG_ZIGBEE_SEARCH_AT_BOOT` keeps it open for a
+device that has no button. A node that left its network opens the window by itself. The weak
+functions ``zb_search_hook_opened()`` (blink a LED), ``zb_search_hook_started()`` (start the
+search) and ``zb_search_hook_cold_boot()`` (tell a power-on from a wake) connect the application;
+``samples/zigbee_shell/src/app_bdb.c`` is the rejoin policy that uses the window.
+
 Radios
 ******
 
