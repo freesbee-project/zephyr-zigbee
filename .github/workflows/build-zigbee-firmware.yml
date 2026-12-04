@@ -6,9 +6,6 @@ name: Build Zigbee firmware
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - zigbee-generic-stack
 
 permissions:
   contents: read
@@ -31,6 +28,9 @@ jobs:
     name: ${{ matrix.soc }} / ${{ matrix.role }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ws
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -48,7 +48,12 @@ jobs:
             toolchain_variant: host
           - soc: tlsr8258
             board: tlsr8258_tb03f/tlsr8258
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: host
+          - soc: tlsr8258
+            board: tlsr8258_tb03f/tlsr8258
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: host
           - soc: nrf52840
@@ -63,7 +68,12 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: nrf52840
             board: nrf52840dk/nrf52840
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: nrf52840
+            board: nrf52840dk/nrf52840
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: nrf52840_nicenano
@@ -78,22 +88,32 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: nrf52840_nicenano
             board: promicro_nrf52840/nrf52840/uf2
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: nrf52840_nicenano
+            board: promicro_nrf52840/nrf52840/uf2
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: efr32mg21
-            board: slwrb4180a
+            board: zb_gw04
             role: router
             role_symbol: CONFIG_ZIGBEE_ROUTER
             toolchain_variant: gnuarmemb
           - soc: efr32mg21
-            board: slwrb4180a
+            board: zb_gw04
             role: end-device
             role_symbol: CONFIG_ZIGBEE_ED
             toolchain_variant: gnuarmemb
           - soc: efr32mg21
-            board: slwrb4180a
-            role: coordinator
+            board: zb_gw04
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: efr32mg21
+            board: zb_gw04
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: esp32h2
@@ -108,7 +128,12 @@ jobs:
             toolchain_variant: zephyr
           - soc: esp32h2
             board: esp32h2_devkitm/esp32h2
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: zephyr
+          - soc: esp32h2
+            board: esp32h2_devkitm/esp32h2
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: zephyr
           - soc: esp32c6
@@ -123,7 +148,12 @@ jobs:
             toolchain_variant: zephyr
           - soc: esp32c6
             board: esp32c6_devkitc/esp32c6/hpcore
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: zephyr
+          - soc: esp32c6
+            board: esp32c6_devkitc/esp32c6/hpcore
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: zephyr
           - soc: bl702
@@ -138,7 +168,12 @@ jobs:
             toolchain_variant: zephyr
           - soc: bl702
             board: dt_xt_zb1_devkit
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: zephyr
+          - soc: bl702
+            board: dt_xt_zb1_devkit
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: zephyr
           - soc: phy62x2
@@ -153,7 +188,12 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: phy62x2
             board: pb_03f
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: phy62x2
+            board: pb_03f
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: stm32wba
@@ -168,7 +208,12 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: stm32wba
             board: nucleo_wba55cg
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: stm32wba
+            board: nucleo_wba55cg
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: stm32wb55
@@ -183,7 +228,12 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: stm32wb55
             board: weact_stm32wb55_core
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: stm32wb55
+            board: weact_stm32wb55_core
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: ecb02c
@@ -198,7 +248,12 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: ecb02c
             board: ecb02c
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: ecb02c
+            board: ecb02c
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
           - soc: gtw360
@@ -208,42 +263,58 @@ jobs:
             toolchain_variant: gnuarmemb
           - soc: gtw360
             board: gtw360_shield/nrf52840
-            role: coordinator
+            role: coordinator_znp
+            role_symbol: CONFIG_ZIGBEE_COORDINATOR
+            toolchain_variant: gnuarmemb
+          - soc: gtw360
+            board: gtw360_shield/nrf52840
+            role: coordinator_ezsp
             role_symbol: CONFIG_ZIGBEE_COORDINATOR
             toolchain_variant: gnuarmemb
 
     steps:
-      - name: Checkout repository
+      - name: Checkout the module
         uses: actions/checkout@v7
+        with:
+          path: module
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: scripts/requirements-base.txt
 
       - name: Install build dependencies
+        working-directory: ${{ github.workspace }}
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             cmake device-tree-compiler g++ gcc gperf make ninja-build \
             python3-dev xz-utils
-          python -m pip install -r scripts/requirements-base.txt
+          python -m pip install west
 
       - name: Initialize west workspace
+        working-directory: ${{ github.workspace }}
         run: |
           git config --global http.version HTTP/1.1
-          west init -l .
+          # The workspace is the Zephyr fork with the modules it names; the module under
+          # test replaces the copy that west fetches.
+          mkdir ws
+          west init -m https://github.com/freesbee-project/zephyr --mr ieee802154 ws
+          cd ws
           west config manifest.group-filter -- +ci,-optional
           west update -o=--depth=1 -n || west update -o=--depth=1 -n
+          rm -rf modules/lib/freesbee-zigbee
+          mv "$GITHUB_WORKSPACE/module" modules/lib/freesbee-zigbee
+          # the west commands of the Zephyr tree import its Python requirements
+          python -m pip install -r zephyr/scripts/requirements-base.txt
           west zephyr-export
+          echo "WORKSPACE=$PWD" >> "$GITHUB_ENV"
 
       - name: Install the MCUboot image tool dependencies
         if: matrix.soc == 'stm32wb55' || matrix.soc == 'ecb02c' || matrix.soc == 'gtw360'
         run: |
           # imgtool signs the application and needs its own Python packages
-          python -m pip install -r ../bootloader/mcuboot/scripts/requirements.txt
+          python -m pip install -r "$WORKSPACE/bootloader/mcuboot/scripts/requirements.txt"
 
       - name: Install Espressif build dependencies
         if: matrix.soc == 'esp32h2' || matrix.soc == 'esp32c6'
@@ -334,12 +405,30 @@ jobs:
           ROLE: ${{ matrix.role }}
           ROLE_SYMBOL: ${{ matrix.role_symbol }}
           SOC: ${{ matrix.soc }}
-          ZEPHYR_BASE: ${{ github.workspace }}
+          ZEPHYR_BASE: ${{ github.workspace }}/ws/zephyr
           ZEPHYR_TOOLCHAIN_VARIANT: ${{ matrix.toolchain_variant }}
         run: |
           set -euo pipefail
+          MODULE="$WORKSPACE/modules/lib/freesbee-zigbee"
           build_dir="$RUNNER_TEMP/build-${SOC}-${ROLE}"
           cmake_args=()
+
+          # The board configurations of the coordinators are written for ZNP; for EZSP the
+          # symbols of the protocol are renamed, and what only ZNP has is dropped.
+          ncp_symbol=ZSTACK
+          if [[ "$ROLE" == coordinator_ezsp ]]; then
+            ncp_symbol=EZSP
+          fi
+          ncp_conf() {
+            if [[ "$ROLE" == coordinator_ezsp ]]; then
+              local out="$RUNNER_TEMP/ezsp-$1"
+              sed -e 's/NCP_ZSTACK_/NCP_EZSP_/' -e '/NCP_EZSP_PROMICRO_UF2/d' \
+                "$MODULE/samples/zigbee_shell/$1" > "$out"
+              echo "$out"
+            else
+              echo "$1"
+            fi
+          }
 
           case "$ROLE" in
             router)
@@ -373,50 +462,51 @@ jobs:
               elif [[ "$SOC" == esp32h2 || "$SOC" == esp32c6 ]]; then
                 cmake_args+=(
                   -DEXTRA_CONF_FILE=sleepy_deep.conf
-                  "-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/sleepy_deep_${SOC}.overlay"
+                  "-DEXTRA_DTC_OVERLAY_FILE=$MODULE/samples/zigbee_shell/sleepy_deep_${SOC}.overlay"
                 )
               elif [[ "$SOC" == stm32wb55 ]]; then
                 cmake_args+=(
                   -DEXTRA_CONF_FILE=sleepy_deep.conf
-                  "-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/sleepy_deep_weact_stm32wb55_core.overlay"
+                  "-DEXTRA_DTC_OVERLAY_FILE=$MODULE/samples/zigbee_shell/sleepy_deep_weact_stm32wb55_core.overlay"
                 )
               fi
               ;;
-            coordinator)
+            coordinator_znp | coordinator_ezsp)
+              base_conf="coordinator_${ROLE#coordinator_}.conf"
               if [[ "$SOC" == nrf52840_nicenano ]]; then
                 cmake_args+=(
-                  '-DEXTRA_CONF_FILE=coordinator_znp.conf;promicro_znp_usb.conf'
+                  "-DEXTRA_CONF_FILE=$base_conf;$(ncp_conf promicro_znp_usb.conf)"
                   '-DEXTRA_DTC_OVERLAY_FILE=promicro_nosd.overlay;promicro_znp_usb.overlay'
                 )
               elif [[ "$SOC" == stm32wb55 ]]; then
                 # The host talks to the first USB CDC port of the board.
                 cmake_args+=(
-                  "-DEXTRA_CONF_FILE=coordinator_znp.conf;coordinator_znp_weact_stm32wb55_core.conf"
-                  "-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/coordinator_znp_weact_stm32wb55_core.overlay"
+                  "-DEXTRA_CONF_FILE=$base_conf;$(ncp_conf coordinator_znp_weact_stm32wb55_core.conf)"
+                  "-DEXTRA_DTC_OVERLAY_FILE=$MODULE/samples/zigbee_shell/coordinator_znp_weact_stm32wb55_core.overlay"
                 )
               elif [[ "$SOC" == gtw360 ]]; then
                 # The host of the gateway talks to UART1; the image is signed for the MCUboot
                 # that is on the gateway.
                 cmake_args+=(
-                  '-DEXTRA_CONF_FILE=coordinator_znp.conf;coordinator_znp_gtw360_shield.conf;gtw360_shield_mcuboot.conf'
+                  "-DEXTRA_CONF_FILE=$base_conf;$(ncp_conf coordinator_znp_gtw360_shield.conf);gtw360_shield_mcuboot.conf"
                 )
               elif [[ "$SOC" == ecb02c ]]; then
                 # The host talks to UART1, the USB-UART of the module on P2 and P3.
                 cmake_args+=(
-                  "-DEXTRA_CONF_FILE=coordinator_znp.conf;coordinator_znp_ecb02c.conf"
-                  "-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/coordinator_znp_ecb02c.overlay"
+                  "-DEXTRA_CONF_FILE=$base_conf;$(ncp_conf coordinator_znp_ecb02c.conf)"
+                  "-DEXTRA_DTC_OVERLAY_FILE=$MODULE/samples/zigbee_shell/coordinator_znp_ecb02c.overlay"
                 )
+              elif [[ "$SOC" == efr32mg21 ]]; then
+                # The host talks to USART0, the CH340 USB-UART of the stick.
+                cmake_args+=("-DEXTRA_CONF_FILE=$base_conf;$(ncp_conf coordinator_znp_zb_gw04.conf)")
               else
-                cmake_args+=(-DEXTRA_CONF_FILE=coordinator_znp.conf)
-              fi
-              if [[ "$SOC" == efr32mg21 ]]; then
-                cmake_args+=("-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/coordinator_znp_slwrb4180a.overlay")
+                cmake_args+=("-DEXTRA_CONF_FILE=$base_conf")
               fi
               if [[ "$SOC" == bl702 ]]; then
-                cmake_args+=("-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/coordinator_znp_dt_xt_zb1_devkit.overlay")
+                cmake_args+=("-DEXTRA_DTC_OVERLAY_FILE=$MODULE/samples/zigbee_shell/coordinator_znp_dt_xt_zb1_devkit.overlay")
               fi
               if [[ "$SOC" == phy62x2 ]]; then
-                cmake_args+=("-DEXTRA_DTC_OVERLAY_FILE=$ZEPHYR_BASE/samples/zigbee/zigbee_shell/coordinator_znp_pb_03f.overlay")
+                cmake_args+=("-DEXTRA_DTC_OVERLAY_FILE=$MODULE/samples/zigbee_shell/coordinator_znp_pb_03f.overlay")
               fi
               ;;
             *)
@@ -444,15 +534,18 @@ jobs:
           west build -p always \
             -b "$BOARD" \
             -d "$build_dir" \
-            samples/zigbee/zigbee_shell \
+            "$MODULE/samples/zigbee_shell" \
             -- "${cmake_args[@]}"
 
           config_file="$build_dir/zephyr/.config"
           grep -Fx "$ROLE_SYMBOL=y" "$config_file"
-          if [[ "$ROLE" == coordinator ]]; then
+          if [[ "$ROLE" == coordinator_znp ]]; then
             grep -Fx 'CONFIG_ZIGBEE_NCP_ZSTACK=y' "$config_file"
           fi
-          if [[ "$ROLE" == coordinator && "$SOC" == nrf52840_nicenano ]]; then
+          if [[ "$ROLE" == coordinator_ezsp ]]; then
+            grep -Fx 'CONFIG_ZIGBEE_NCP_EZSP=y' "$config_file"
+          fi
+          if [[ "$ROLE" == coordinator_znp && "$SOC" == nrf52840_nicenano ]]; then
             grep -Fx 'CONFIG_ZIGBEE_NCP_ZSTACK_PROMICRO_UF2=y' "$config_file"
           fi
           if [[ "$ROLE" == end-device &&
@@ -483,17 +576,17 @@ jobs:
             # the application slot of the MCUboot on the gateway
             grep -Fx 'CONFIG_FLASH_LOAD_OFFSET=0x10000' "$config_file"
           fi
-          if [[ "$ROLE" == coordinator && "$SOC" == gtw360 ]]; then
-            grep -Fx 'CONFIG_ZIGBEE_NCP_ZSTACK_UART_IRQ=y' "$config_file"
+          if [[ "$ROLE" == coordinator_* && "$SOC" == gtw360 ]]; then
+            grep -Fx "CONFIG_ZIGBEE_NCP_${ncp_symbol}_UART_IRQ=y" "$config_file"
           fi
           if [[ "$SOC" == ecb02c ]]; then
             grep -Fx 'CONFIG_BOOTLOADER_MCUBOOT=y' "$config_file"
             grep -Fx 'CONFIG_IEEE802154_PHY62X2=y' "$config_file"
-            # the USB-UART of the module is wired to UART1 with TX on P3 and RX on P2
-            grep -Fx 'CONFIG_PHY62X2_UART1_SWAP=y' "$config_file"
+            # the pins of UART1 come from the pinctrl states of the board
+            grep -Fx 'CONFIG_PINCTRL_PHY62X2=y' "$config_file"
           fi
-          if [[ "$ROLE" == coordinator && "$SOC" == ecb02c ]]; then
-            grep -Fx 'CONFIG_ZIGBEE_NCP_ZSTACK_UART_IRQ=y' "$config_file"
+          if [[ "$ROLE" == coordinator_* && "$SOC" == ecb02c ]]; then
+            grep -Fx "CONFIG_ZIGBEE_NCP_${ncp_symbol}_UART_IRQ=y" "$config_file"
           fi
           if [[ "$SOC" == tlsr8258 ]]; then
             grep -Fx 'CONFIG_MINIMAL_LIBC=y' "$config_file"
@@ -528,14 +621,14 @@ jobs:
           fi
 
           if [[ "$SOC" == stm32wb55 ]]; then
-            sample="$ZEPHYR_BASE/samples/zigbee/zigbee_shell"
+            sample="$MODULE/samples/zigbee_shell"
             boot_dir="$RUNNER_TEMP/build-${SOC}-mcuboot"
             # MCUboot with serial recovery over USB, built for the same flash map as the
             # application and with the flash state fix of mcuboot/wbfix.
             west build -p always \
               -b "$BOARD" \
               -d "$boot_dir" \
-              ../bootloader/mcuboot/boot/zephyr \
+              bootloader/mcuboot/boot/zephyr \
               -- \
               "-DEXTRA_CONF_FILE=$sample/mcuboot/weact_stm32wb55_core.conf" \
               "-DEXTRA_DTC_OVERLAY_FILE=$sample/mcuboot/weact_stm32wb55_core.overlay" \
@@ -568,20 +661,20 @@ jobs:
           PY
           fi
 
-          if [[ "$SOC" == ecb02c && "$ROLE" == coordinator ]]; then
-            sample="$ZEPHYR_BASE/samples/zigbee/zigbee_shell"
+          if [[ "$SOC" == ecb02c && "$ROLE" == coordinator_* ]]; then
+            sample="$MODULE/samples/zigbee_shell"
             support="$ZEPHYR_BASE/boards/chinalctech/ecb02c/support"
             boot_dir="$RUNNER_TEMP/build-${SOC}-mcuboot"
             # MCUboot with the serial recovery on UART1 (P2/P3), for the flash map of the board
             west build -p always \
               -b "$BOARD" \
               -d "$boot_dir" \
-              ../bootloader/mcuboot/boot/zephyr \
+              bootloader/mcuboot/boot/zephyr \
               -- \
               "-DEXTRA_CONF_FILE=$sample/mcuboot/ecb02c.conf" \
               "-DEXTRA_DTC_OVERLAY_FILE=$sample/mcuboot/ecb02c.overlay"
             grep -Fx 'CONFIG_BOOT_SERIAL_UART=y' "$boot_dir/zephyr/.config"
-            grep -Fx 'CONFIG_PHY62X2_UART1_SWAP=y' "$boot_dir/zephyr/.config"
+            grep -Fx 'CONFIG_PINCTRL_PHY62X2=y' "$boot_dir/zephyr/.config"
 
             # The image for the first flashing: the boot ROM table and MCUboot at 0x2000 and the
             # signed coordinator in its slot at 0x18000; later images go to the serial recovery.
@@ -698,6 +791,8 @@ jobs:
 
   publish-prerelease:
     name: Publish firmware prerelease
+    # Every push is built; only main is published
+    if: github.ref == 'refs/heads/main'
     needs:
       - build-firmware
       - stm32wb-coprocessor
@@ -734,7 +829,7 @@ jobs:
 
           The release contains router, end-device, and coordinator images for TLSR8258,
           nRF52840, ESP32-C6, ESP32-H2, and BL702 (dt_xt_zb1_devkit), and router, end-device,
-          and coordinator images for EFR32MG21 (slwrb4180a), STM32WBA55 (nucleo_wba55cg) and
+          and coordinator images for EFR32MG21 (zb_gw04, a GBL image at 0x4000 for the Gecko Bootloader), STM32WBA55 (nucleo_wba55cg) and
           Ai-Thinker PB-03F (PHY62x2).
           The release also has router, end-device, and coordinator images for the WeAct
           STM32WB55 core board (weact_stm32wb55_core). \`stm32wb55-<role>.bin\` is MCUboot
@@ -753,10 +848,10 @@ jobs:
           unmodified from STM32CubeWB v$STM32CUBEWB_VERSION and are licensed by
           STMicroelectronics for use on its devices.
           The release also has router, end-device, and coordinator images for the ECB02C
-          (PHY62x2). \`ecb02c-coordinator.bin\` is MCUboot (serial recovery on UART1 of the
+          (PHY62x2). \`ecb02c-coordinator_znp.bin\` is MCUboot (serial recovery on UART1 of the
           module, P2 and P3) and the coordinator in one image, for the first flashing only:
           connect a USB-UART to P9 and P10 and write it through the boot ROM at 0x11002000, for
-          example with \`rdwr_phy62x2.py -p <port> -r we 0x11002000 ecb02c-coordinator.bin\` of
+          example with \`rdwr_phy62x2.py -p <port> -r we 0x11002000 ecb02c-coordinator_znp.bin\` of
           the PHY62x2 utilities, then use the USB-UART of the module. \`ecb02c-<role>-app.signed.bin\`
           is the application alone, for the serial recovery of MCUboot (mcumgr, within 3 s after
           a reset; the coordinator restarts into it with SYS_RESET_REQ type 0).
@@ -767,8 +862,9 @@ jobs:
           UART1 of the module.
           The BL702 `.bin` files include the native BFNP boot header and can be programmed over UART
           with `bflb-mcu-tool` (`--chipname=bl702 --xtal=32M`).
-          The coordinators speak the Z-Stack ZNP protocol, for Zigbee2MQTT (adapter: zstack)
-          and ZHA.
+          Every coordinator has two images: \`<soc>-coordinator_znp\` speaks the Z-Stack ZNP
+          protocol, for Zigbee2MQTT (adapter: zstack) and ZHA, and \`<soc>-coordinator_ezsp\`
+          speaks EZSP, for Zigbee2MQTT (adapter: ember) and ZHA (bellows).
           The end devices for TLSR8258, BL702, ESP32 and STM32WB55 deep sleep between parent polls.
           The nRF52840 end device uses System ON sleep with RTC wakeup and retains RAM.
           The STM32WB55 end device restarts from Standby after every sleep and MCUboot skips its
