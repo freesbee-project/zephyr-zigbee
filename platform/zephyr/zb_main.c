@@ -786,9 +786,13 @@ static int zb_router_recovery_service(void *data)
 		return -1;
 	}
 
-	if (zb_router_recovery_in_flight && zb_isDeviceJoinedNwk()) {
-		LOG_INF("zb router recovery: rejoined after %u attempts",
-			(unsigned int)zb_router_recovery_attempts);
+	if ((zb_router_recovery_attempts != 0U) && zb_isDeviceJoinedNwk()) {
+		if (zb_router_recovery_in_flight) {
+			LOG_INF("zb router recovery: rejoined after %u attempts",
+				(unsigned int)zb_router_recovery_attempts);
+		} else {
+			LOG_INF("zb router recovery: another commissioning path restored the network");
+		}
 		zb_router_recovery_cancel();
 		return -1;
 	}
