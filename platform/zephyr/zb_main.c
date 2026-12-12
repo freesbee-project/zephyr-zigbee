@@ -92,6 +92,10 @@ static addrExt_t zb_runtime_ieee_addr;
 static bool zb_runtime_ieee_addr_ready;
 static bool zb_waiting_for_ieee_addr_log;
 
+#if defined(CONFIG_ZIGBEE_ROUTER)
+static void zb_router_recovery_cancel(void);
+#endif
+
 void zb_platform_apply_runtime_ieee_addr(void)
 {
 	const uint8_t *ieee_addr = zb_platform_runtime_ieee_addr_get();
@@ -182,6 +186,9 @@ void zb_platform_network_left(void)
 {
 	/* A later join has to set the node up as a parent again. */
 	zb_parenting_enabled = false;
+#if defined(CONFIG_ZIGBEE_ROUTER)
+	zb_router_recovery_cancel();
+#endif
 	zb_platform_app_network_left();
 }
 #if defined(CONFIG_ZIGBEE_ROUTER) || defined(CONFIG_ZIGBEE_COORDINATOR)
@@ -212,6 +219,7 @@ static uint32_t zb_last_commission_retry_ms;
 #define ZB_LINK_REJOIN_BACKOFF_MS     60000U /* don't re-fire within 60 s */
 #define ZB_LINK_REJOIN_SCAN_DURATION  3U     /* short scan: 60ms × 16 ch */
 #define ZB_PARENT_STALE_EXPIRIES_TO_REJOIN 1U /* expired parent entries */
+#define ZB_ROUTER_REJOIN_POLL_MS      1000U
 
 extern bool zb_isDeviceJoinedNwk(void);
 
@@ -224,6 +232,23 @@ static bool zb_link_baseline_set;
 extern void zb_nwk_router_peer_link_stats_get(uint32_t *tx_success, uint32_t *tx_no_ack);
 extern uint32_t zb_nwk_parent_stale_count_get(void);
 static uint32_t zb_link_last_parent_stale_count;
+static ev_timer_event_t *zb_router_recovery_timer;
+static bool zb_router_recovery_active;
+static bool zb_router_recovery_in_flight;
+static uint8_t zb_router_recovery_attempts;
+static bool zb_router_recovery_fallback_active;
+static uint32_t zb_router_recovery_fallback_due_ms;
+#define ZB_ROUTER_REJOIN_MANAGER_TIMEOUT_MS 15000U
+static uint32_t zb_router_recovery_attempt_started_ms;
+
+static void zb_router_recovery_fallback_wake(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	zb_platform_wake();
+}
+
+static K_WORK_DELAYABLE_DEFINE(zb_router_recovery_fallback_work,
+			       zb_router_recovery_fallback_wake);
 #endif
 
 void __weak zb_platform_app_bootstrap_ready(void)
@@ -672,6 +697,162 @@ static void zb_requeue_commissioning_if_needed(void)
 	zb_commissioning_pending = true;
 }
 
+#if defined(CONFIG_ZIGBEE_ROUTER)
+static int zb_router_recovery_service(void *data);
+
+static void zb_router_recovery_schedule(uint32_t delay_ms)
+{
+	if (zb_router_recovery_timer != NULL) {
+		(void)ev_timer_taskCancel(&zb_router_recovery_timer);
+	}
+	zb_router_recovery_timer =
+		ev_timer_taskPost(zb_router_recovery_service, NULL, delay_ms);
+	if (zb_router_recovery_timer == NULL) {
+		/* EV timers are shared with the stack and can be exhausted. Keep the
+		 * recovery alive using a Zephyr work item that only wakes this thread;
+		 * stack APIs still run from the Zigbee thread. */
+		zb_router_recovery_fallback_due_ms = k_uptime_get_32() + delay_ms;
+		zb_router_recovery_fallback_active = true;
+		if (k_work_reschedule(&zb_router_recovery_fallback_work, K_MSEC(delay_ms)) < 0) {
+			LOG_ERR("zb router recovery: failed to schedule fallback wake");
+		}
+		LOG_WRN("zb router recovery: EV timer unavailable; using fallback wake");
+		return;
+	}
+
+	zb_router_recovery_fallback_active = false;
+	(void)k_work_cancel_delayable(&zb_router_recovery_fallback_work);
+}
+
+static void zb_router_recovery_cancel(void)
+{
+	if (zb_router_recovery_timer != NULL) {
+		(void)ev_timer_taskCancel(&zb_router_recovery_timer);
+		zb_router_recovery_timer = NULL;
+	}
+	(void)k_work_cancel_delayable(&zb_router_recovery_fallback_work);
+	zb_router_recovery_fallback_active = false;
+	zb_router_recovery_fallback_due_ms = 0U;
+	zb_router_recovery_active = false;
+	zb_router_recovery_in_flight = false;
+	zb_router_recovery_attempts = 0U;
+	zb_router_recovery_attempt_started_ms = 0U;
+	zb_link_last_rejoin_attempt_ms = 0U;
+	zb_link_baseline_set = false;
+}
+
+static void zb_router_recovery_fallback_tick(void)
+{
+	if (!zb_router_recovery_active) {
+		return;
+	}
+	if (zb_isDeviceFactoryNew()) {
+		LOG_INF("zb router recovery: canceled because the device is factory new");
+		zb_router_recovery_cancel();
+		return;
+	}
+	if ((zb_router_recovery_attempts != 0U) && zb_isDeviceJoinedNwk() &&
+	    !zb_router_recovery_in_flight) {
+		LOG_INF("zb router recovery: canceled after another join completed");
+		zb_router_recovery_cancel();
+		return;
+	}
+	if (!zb_router_recovery_fallback_active || (zb_router_recovery_timer != NULL)) {
+		return;
+	}
+	if ((int32_t)(zb_router_recovery_fallback_due_ms - k_uptime_get_32()) > 0) {
+		return;
+	}
+
+	zb_router_recovery_fallback_active = false;
+	(void)zb_router_recovery_service(NULL);
+}
+
+static int zb_router_recovery_service(void *data)
+{
+	uint8_t channel;
+	uint32_t scan_mask;
+	uint8_t status;
+
+	ARG_UNUSED(data);
+	zb_router_recovery_timer = NULL;
+	if (!zb_router_recovery_active) {
+		return -1;
+	}
+	if (zb_isDeviceFactoryNew()) {
+		LOG_INF("zb router recovery: canceled because the device is factory new");
+		zb_router_recovery_cancel();
+		return -1;
+	}
+
+	if (zb_router_recovery_in_flight && zb_isDeviceJoinedNwk()) {
+		LOG_INF("zb router recovery: rejoined after %u attempts",
+			(unsigned int)zb_router_recovery_attempts);
+		zb_router_recovery_cancel();
+		return -1;
+	}
+
+	if (!zdo_ifZdoNwkManagerIdle()) {
+		if (zb_router_recovery_in_flight &&
+		    ((k_uptime_get_32() - zb_router_recovery_attempt_started_ms) >=
+		     ZB_ROUTER_REJOIN_MANAGER_TIMEOUT_MS)) {
+			zb_router_recovery_in_flight = false;
+			LOG_ERR("zb router recovery: NWK manager stayed busy; retrying after backoff");
+			zb_router_recovery_schedule(ZB_LINK_REJOIN_BACKOFF_MS);
+		} else {
+			zb_router_recovery_schedule(zb_router_recovery_in_flight
+						    ? ZB_ROUTER_REJOIN_POLL_MS
+						    : ZB_LINK_REJOIN_BACKOFF_MS);
+		}
+		return -1;
+	}
+
+	if (zb_router_recovery_in_flight) {
+		zb_router_recovery_in_flight = false;
+		LOG_WRN("zb router recovery: secure rejoin attempt %u failed",
+			(unsigned int)zb_router_recovery_attempts);
+		zb_router_recovery_schedule(ZB_LINK_REJOIN_BACKOFF_MS);
+		return -1;
+	}
+
+	channel = g_zbMacPib.phyChannelCur;
+	scan_mask = (channel >= 11U && channel <= 26U)
+		    ? ((uint32_t)1U << channel)
+		    : (uint32_t)ZB_CHANNEL_SCAN_MASK;
+	zb_rejoinSecModeSet(REJOIN_SECURITY);
+	status = zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION);
+	if (zb_router_recovery_attempts < 0xffU) {
+		zb_router_recovery_attempts++;
+	}
+	if (status == ZDO_SUCCESS) {
+		zb_router_recovery_in_flight = true;
+		zb_router_recovery_attempt_started_ms = k_uptime_get_32();
+		LOG_INF("zb router recovery: secure rejoin attempt %u on channel %u",
+			(unsigned int)zb_router_recovery_attempts, channel);
+		zb_router_recovery_schedule(ZB_ROUTER_REJOIN_POLL_MS);
+	} else {
+		LOG_WRN("zb router recovery: rejoin attempt %u rejected (status 0x%02x)",
+			(unsigned int)zb_router_recovery_attempts, status);
+		zb_router_recovery_schedule(ZB_LINK_REJOIN_BACKOFF_MS);
+	}
+
+	return -1;
+}
+
+static void zb_router_recovery_start(void)
+{
+	if (zb_router_recovery_active) {
+		return;
+	}
+
+	zb_router_recovery_active = true;
+	zb_router_recovery_in_flight = false;
+	zb_router_recovery_attempts = 0U;
+	zb_router_recovery_attempt_started_ms = 0U;
+	(void)zb_router_recovery_service(NULL);
+}
+#endif
+
 static void zb_link_watchdog_tick(void)
 {
 	uint32_t now_ms;
@@ -731,17 +912,7 @@ static void zb_link_watchdog_tick(void)
 		zb_link_last_rejoin_attempt_ms = now_ms;
 		LOG_WRN("zb link watchdog: parent neighbor stale and no peer ACK "
 			"refresh — triggering NWK rejoin");
-		{
-			uint8_t channel = g_zbMacPib.phyChannelCur;
-			uint32_t scan_mask = (channel >= 11U && channel <= 26U)
-					     ? ((uint32_t)1U << channel)
-					     : (uint32_t)ZB_CHANNEL_SCAN_MASK;
-
-			zb_rejoinSecModeSet(REJOIN_SECURITY);
-			if (zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION) != ZDO_SUCCESS) {
-				LOG_WRN("zb link watchdog: rejoin start rejected (state busy)");
-			}
-		}
+		zb_router_recovery_start();
 		return;
 	}
 #endif /* CONFIG_ZIGBEE_ROUTER */
@@ -788,15 +959,7 @@ static void zb_link_watchdog_tick(void)
 		LOG_WRN("zb link watchdog: rejoin start rejected (state busy)");
 	}
 #elif defined(CONFIG_ZIGBEE_ROUTER)
-	uint8_t channel = g_zbMacPib.phyChannelCur;
-	uint32_t scan_mask = (channel >= 11U && channel <= 26U)
-			     ? ((uint32_t)1U << channel)
-			     : (uint32_t)ZB_CHANNEL_SCAN_MASK;
-
-	zb_rejoinSecModeSet(REJOIN_SECURITY);
-	if (zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION) != ZDO_SUCCESS) {
-		LOG_WRN("zb link watchdog: rejoin start rejected (state busy)");
-	}
+	zb_router_recovery_start();
 #endif
 }
 
@@ -882,6 +1045,14 @@ static void zb_thread_fn(void *a, void *b, void *c)
 	zb_link_baseline_set = false;
 #if defined(CONFIG_ZIGBEE_ROUTER)
 	zb_link_last_parent_stale_count = 0U;
+	zb_router_recovery_timer = NULL;
+	zb_router_recovery_active = false;
+	zb_router_recovery_in_flight = false;
+	zb_router_recovery_attempts = 0U;
+	zb_router_recovery_fallback_active = false;
+	zb_router_recovery_fallback_due_ms = 0U;
+	zb_router_recovery_attempt_started_ms = 0U;
+	(void)k_work_cancel_delayable(&zb_router_recovery_fallback_work);
 #endif
 	zb_parenting_enabled = false;
 #if defined(CONFIG_ZIGBEE_ROUTER) || defined(CONFIG_ZIGBEE_COORDINATOR)
@@ -972,6 +1143,9 @@ static void zb_thread_fn(void *a, void *b, void *c)
 		zb_process_deferred_commissioning();
 		zb_requeue_commissioning_if_needed();
 		zb_link_watchdog_tick();
+#if defined(CONFIG_ZIGBEE_ROUTER)
+		zb_router_recovery_fallback_tick();
+#endif
 		zb_radio_filter_sync();
 		if (zb_commissioning_pending) {
 			zb_thread_wait();
