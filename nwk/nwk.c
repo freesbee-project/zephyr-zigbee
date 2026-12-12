@@ -332,6 +332,12 @@ void zb_NwkNeighborTabAging(void)
 		entry->age++;
 
 		if (entry->age >= g_zbNIB.routerAgeLimit) {
+			uint16_t shortAddr = zb_shortAddrByIdx(entry->addrmapIdx);
+
+			/* A stale neighbor cannot remain as an active next hop. Dropping
+			 * routes to and through it lets the next packet start normal,
+			 * demand-driven route discovery. */
+			nwkRoutingTabEntryDstDel(shortAddr);
 #if defined(ZB_ROUTER_ROLE)
 			if (entry->relationship == NEIGHBOR_IS_PARENT) {
 				nwk_parent_stale_count++;
