@@ -220,6 +220,7 @@ static uint32_t zb_last_commission_retry_ms;
 #define ZB_LINK_REJOIN_SCAN_DURATION  3U     /* short scan: 60ms × 16 ch */
 #define ZB_PARENT_STALE_EXPIRIES_TO_REJOIN 1U /* expired parent entries */
 #define ZB_ROUTER_REJOIN_POLL_MS      1000U
+#define ZB_ROUTER_REJOIN_FULL_SCAN_AFTER 3U
 
 extern bool zb_isDeviceJoinedNwk(void);
 
@@ -816,9 +817,14 @@ static int zb_router_recovery_service(void *data)
 	}
 
 	channel = g_zbMacPib.phyChannelCur;
-	scan_mask = (channel >= 11U && channel <= 26U)
-		    ? ((uint32_t)1U << channel)
-		    : (uint32_t)ZB_CHANNEL_SCAN_MASK;
+	if (zb_router_recovery_attempts < ZB_ROUTER_REJOIN_FULL_SCAN_AFTER &&
+	    channel >= 11U && channel <= 26U) {
+		scan_mask = (uint32_t)1U << channel;
+	} else {
+		/* Keep the saved PAN and keys, but look for it on every configured
+		 * channel after repeated current-channel failures. */
+		scan_mask = (uint32_t)ZB_CHANNEL_SCAN_MASK;
+	}
 	zb_rejoinSecModeSet(REJOIN_SECURITY);
 	status = zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION);
 	if (zb_router_recovery_attempts < 0xffU) {
@@ -827,8 +833,13 @@ static int zb_router_recovery_service(void *data)
 	if (status == ZDO_SUCCESS) {
 		zb_router_recovery_in_flight = true;
 		zb_router_recovery_attempt_started_ms = k_uptime_get_32();
-		LOG_INF("zb router recovery: secure rejoin attempt %u on channel %u",
-			(unsigned int)zb_router_recovery_attempts, channel);
+		if (scan_mask == (uint32_t)ZB_CHANNEL_SCAN_MASK) {
+			LOG_INF("zb router recovery: secure full-channel rejoin attempt %u",
+				(unsigned int)zb_router_recovery_attempts);
+		} else {
+			LOG_INF("zb router recovery: secure rejoin attempt %u on channel %u",
+				(unsigned int)zb_router_recovery_attempts, channel);
+		}
 		zb_router_recovery_schedule(ZB_ROUTER_REJOIN_POLL_MS);
 	} else {
 		LOG_WRN("zb router recovery: rejoin attempt %u rejected (status 0x%02x)",
