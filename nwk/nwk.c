@@ -308,6 +308,15 @@ void zb_NwkLinkStatusStop(void)
 	}
 }
 
+#if defined(ZB_ROUTER_ROLE)
+static uint32_t nwk_parent_stale_count;
+
+uint32_t zb_nwk_parent_stale_count_get(void)
+{
+	return nwk_parent_stale_count;
+}
+#endif /* ZB_ROUTER_ROLE */
+
 void zb_NwkNeighborTabAging(void)
 {
 	uint8_t neighborNum = zb_NeighborTableNumGet();
@@ -323,6 +332,11 @@ void zb_NwkNeighborTabAging(void)
 		entry->age++;
 
 		if (entry->age >= g_zbNIB.routerAgeLimit) {
+#if defined(ZB_ROUTER_ROLE)
+			if (entry->relationship == NEIGHBOR_IS_PARENT) {
+				nwk_parent_stale_count++;
+			}
+#endif /* ZB_ROUTER_ROLE */
 			entry->outgoingCost = 0;
 			entry->lqi = 0;
 			entry->age = 0;

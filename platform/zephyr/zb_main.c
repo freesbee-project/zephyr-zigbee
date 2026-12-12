@@ -27,6 +27,7 @@
 #include "ev_poll.h"
 #include "ev_buffer.h"
 #include "zb_common.h"
+#include "zbapi/zb_api.h"
 
 #include "zdo/zdo_api.h"
 #include "ss_security_flags.h"
@@ -199,17 +200,18 @@ static uint32_t zb_last_commission_retry_ms;
 #define ZB_PERSISTENT_REJOIN_GIVEUP_MS 12000U
 
 /*
- * Link watchdog: if the device thinks it is joined but TX activity stops
- * succeeding for an extended period (a parent that no longer accepts our
- * frames, MAC/security state desync after a debugger halt, etc.), trigger
- * an NWK Rejoin. Rejoin preserves the network key and joined credentials,
- * just refreshes the parent link — exactly what we want after probe-rs
- * disconnect leaves the chip in a "zombie joined" state.
+ * Link watchdog: for routers, use confirmed unicast transmissions to known
+ * router/coordinator neighbors. Radio submissions and broadcasts do not show
+ * whether a peer acknowledged the frame. A parent entry that expires in
+ * neighbor ageing without a link-status or ACK refresh counts the same way.
+ * End devices retain the radio diagnostic counters because their link is
+ * measured against a single parent.
  */
 #define ZB_LINK_BAD_TX_FAIL_WINDOW_MS 10000U /* 10 s of no progress */
 #define ZB_LINK_BAD_TX_FAIL_DELTA     8U     /* and at least N new failures */
 #define ZB_LINK_REJOIN_BACKOFF_MS     60000U /* don't re-fire within 60 s */
 #define ZB_LINK_REJOIN_SCAN_DURATION  3U     /* short scan: 60ms × 16 ch */
+#define ZB_PARENT_STALE_EXPIRIES_TO_REJOIN 1U /* expired parent entries */
 
 extern bool zb_isDeviceJoinedNwk(void);
 
@@ -218,6 +220,11 @@ static uint32_t zb_link_last_tx_success_ms;
 static uint32_t zb_link_last_tx_fail_snapshot;
 static uint32_t zb_link_last_rejoin_attempt_ms;
 static bool zb_link_baseline_set;
+#if defined(CONFIG_ZIGBEE_ROUTER)
+extern void zb_nwk_router_peer_link_stats_get(uint32_t *tx_success, uint32_t *tx_no_ack);
+extern uint32_t zb_nwk_parent_stale_count_get(void);
+static uint32_t zb_link_last_parent_stale_count;
+#endif
 
 void __weak zb_platform_app_bootstrap_ready(void)
 {
@@ -667,37 +674,88 @@ static void zb_requeue_commissioning_if_needed(void)
 
 static void zb_link_watchdog_tick(void)
 {
-	struct zb_platform_radio_diag_snapshot snap;
 	uint32_t now_ms;
+	uint32_t tx_success;
+	uint32_t tx_failures;
+#if defined(CONFIG_ZIGBEE_ROUTER)
+	uint32_t parent_stale_count;
+#endif
 
-	if (!zb_bootstrap_done || !zb_isDeviceJoinedNwk()) {
+	if (!zb_bootstrap_done) {
 		return;
 	}
+	if (!zb_isDeviceJoinedNwk()) {
+		zb_link_baseline_set = false;
+		return;
+	}
+
+#if defined(CONFIG_ZIGBEE_ROUTER)
+	zb_nwk_router_peer_link_stats_get(&tx_success, &tx_failures);
+	parent_stale_count = zb_nwk_parent_stale_count_get();
+#elif defined(CONFIG_ZIGBEE_ED)
+	struct zb_platform_radio_diag_snapshot snap;
+
 	if (zb_platform_radio_diag_get(&snap) < 0) {
 		return;
 	}
+	tx_success = snap.tx_success;
+	tx_failures = snap.tx_failures;
+#else
+	return;
+#endif
 
 	now_ms = k_uptime_get_32();
 
 	/* First call after join → seed the baseline, no decision yet. */
 	if (!zb_link_baseline_set) {
-		zb_link_last_tx_success_count = snap.tx_success;
+		zb_link_last_tx_success_count = tx_success;
 		zb_link_last_tx_success_ms = now_ms;
-		zb_link_last_tx_fail_snapshot = snap.tx_failures;
+		zb_link_last_tx_fail_snapshot = tx_failures;
+#if defined(CONFIG_ZIGBEE_ROUTER)
+		zb_link_last_parent_stale_count = parent_stale_count;
+#endif
 		zb_link_baseline_set = true;
 		return;
 	}
 
+#if defined(CONFIG_ZIGBEE_ROUTER)
+	/* A parent that stopped refreshing its neighbor entry is gone even if
+	 * other peers still acknowledge: ageing covered the RX-only and
+	 * no-traffic cases the peer counters cannot see. */
+	if ((parent_stale_count - zb_link_last_parent_stale_count) >=
+	    ZB_PARENT_STALE_EXPIRIES_TO_REJOIN) {
+		if (!zdo_ifZdoNwkManagerIdle()) {
+			return;
+		}
+		zb_link_last_parent_stale_count = parent_stale_count;
+		zb_link_last_rejoin_attempt_ms = now_ms;
+		LOG_WRN("zb link watchdog: parent neighbor stale and no peer ACK "
+			"refresh — triggering NWK rejoin");
+		{
+			uint8_t channel = g_zbMacPib.phyChannelCur;
+			uint32_t scan_mask = (channel >= 11U && channel <= 26U)
+					     ? ((uint32_t)1U << channel)
+					     : (uint32_t)ZB_CHANNEL_SCAN_MASK;
+
+			zb_rejoinSecModeSet(REJOIN_SECURITY);
+			if (zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION) != ZDO_SUCCESS) {
+				LOG_WRN("zb link watchdog: rejoin start rejected (state busy)");
+			}
+		}
+		return;
+	}
+#endif /* CONFIG_ZIGBEE_ROUTER */
+
 	/* Successful TX since last tick → bookmark and reset window. */
-	if (snap.tx_success != zb_link_last_tx_success_count) {
-		zb_link_last_tx_success_count = snap.tx_success;
+	if (tx_success != zb_link_last_tx_success_count) {
+		zb_link_last_tx_success_count = tx_success;
 		zb_link_last_tx_success_ms = now_ms;
-		zb_link_last_tx_fail_snapshot = snap.tx_failures;
+		zb_link_last_tx_fail_snapshot = tx_failures;
 		return;
 	}
 
 	uint32_t since_last_success_ms = now_ms - zb_link_last_tx_success_ms;
-	uint32_t fail_delta = snap.tx_failures - zb_link_last_tx_fail_snapshot;
+	uint32_t fail_delta = tx_failures - zb_link_last_tx_fail_snapshot;
 
 	if (fail_delta < ZB_LINK_BAD_TX_FAIL_DELTA) {
 		return;
@@ -709,18 +767,33 @@ static void zb_link_watchdog_tick(void)
 	    ((now_ms - zb_link_last_rejoin_attempt_ms) < ZB_LINK_REJOIN_BACKOFF_MS)) {
 		return;
 	}
+#if defined(CONFIG_ZIGBEE_ROUTER)
+	if (!zdo_ifZdoNwkManagerIdle()) {
+		return;
+	}
+#endif
 
-	LOG_WRN("zb link watchdog: joined but no TX success in %u ms "
-		"(failures+=%u) — triggering NWK rejoin",
+	LOG_WRN("zb link watchdog: joined but no peer ACK in %u ms "
+		"(no-ACKs+=%u) — triggering NWK rejoin",
 		(unsigned int)since_last_success_ms, (unsigned int)fail_delta);
 
 	zb_link_last_rejoin_attempt_ms = now_ms;
 	/* Reset baseline so the next window is measured from now. */
-	zb_link_last_tx_fail_snapshot = snap.tx_failures;
+	zb_link_last_tx_fail_snapshot = tx_failures;
 
 #if defined(CONFIG_ZIGBEE_ED)
 	uint32_t scan_mask =
 		(((uint32_t)1U << (ZB_MAC_CHANNEL_STOP + 1U)) - ((uint32_t)1U << ZB_MAC_CHANNEL_START));
+	if (zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION) != ZDO_SUCCESS) {
+		LOG_WRN("zb link watchdog: rejoin start rejected (state busy)");
+	}
+#elif defined(CONFIG_ZIGBEE_ROUTER)
+	uint8_t channel = g_zbMacPib.phyChannelCur;
+	uint32_t scan_mask = (channel >= 11U && channel <= 26U)
+			     ? ((uint32_t)1U << channel)
+			     : (uint32_t)ZB_CHANNEL_SCAN_MASK;
+
+	zb_rejoinSecModeSet(REJOIN_SECURITY);
 	if (zb_rejoinReq(scan_mask, ZB_LINK_REJOIN_SCAN_DURATION) != ZDO_SUCCESS) {
 		LOG_WRN("zb link watchdog: rejoin start rejected (state busy)");
 	}
@@ -807,6 +880,9 @@ static void zb_thread_fn(void *a, void *b, void *c)
 	zb_link_last_tx_fail_snapshot = 0U;
 	zb_link_last_rejoin_attempt_ms = 0U;
 	zb_link_baseline_set = false;
+#if defined(CONFIG_ZIGBEE_ROUTER)
+	zb_link_last_parent_stale_count = 0U;
+#endif
 	zb_parenting_enabled = false;
 #if defined(CONFIG_ZIGBEE_ROUTER) || defined(CONFIG_ZIGBEE_COORDINATOR)
 	/*

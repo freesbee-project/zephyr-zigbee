@@ -34,6 +34,19 @@ ev_timer_event_t *quickDataPollTimerEvt = NULL;
 #endif
 
 #if defined(ZB_ROUTER_ROLE)
+static uint32_t nwk_router_peer_tx_success;
+static uint32_t nwk_router_peer_tx_no_ack;
+
+void zb_nwk_router_peer_link_stats_get(uint32_t *tx_success, uint32_t *tx_no_ack)
+{
+	if (tx_success != NULL) {
+		*tx_success = nwk_router_peer_tx_success;
+	}
+	if (tx_no_ack != NULL) {
+		*tx_no_ack = nwk_router_peer_tx_no_ack;
+	}
+}
+
 /*
  * A frame goes out indirectly, on the poll of the node, only for a child that sleeps between
  * polls. A neighbor that is not a child, a router that a link status added for example, has no
@@ -278,9 +291,11 @@ void zb_MacMcpsDataConfirmHandler(void *arg)
 
 			if (nbr != NULL) {
 				if (status == MAC_SUCCESS) {
+					nwk_router_peer_tx_success++;
 					nbr->transFailure = 0;
 					nbr->age = 0;
 				} else if (status == MAC_STA_NO_ACK) {
+					nwk_router_peer_tx_no_ack++;
 					uint8_t prev = nbr->transFailure;
 
 					nbr->transFailure = (uint8_t)(prev + 1U);

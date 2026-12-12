@@ -16,6 +16,9 @@ uint8_t getNwkHdrSize(nwk_hdr_t *pNwkHdr);
 uint8_t *nwkHdrBuilder(uint8_t *buf, nwk_hdr_t *pNwkHdr);
 void zb_NwkLinkStatusStop(void);
 void zb_NwkNeighborTabAging(void);
+#if defined(ZB_ROUTER_ROLE)
+uint32_t zb_nwk_parent_stale_count_get(void);
+#endif /* ZB_ROUTER_ROLE */
 uint8_t nwk_linkStEntryBuild(linkStatus_entry_t *list, uint8_t maxEntries);
 void nwkLinkStatusCmdSend(void *arg, nwk_hdr_t *pNwkHdr, nwkCmd_t *cmd, uint8_t handle);
 void zb_NwkSendLinkStatus(void);

@@ -34,6 +34,9 @@ void nwkRouteRecordInitiation(uint16_t srcAddr, uint16_t dstAddr);
 void nwkRouteRecordCmdHandler(void *arg, nwk_hdr_t *pNwkHdr, nwkCmd_t *cmd);
 zb_normal_neighbor_entry_t *nwkValidNeighborToFwd(uint16_t shortAddr);
 uint8_t zb_nwkGetAverageLqi(uint8_t oldLqi, uint8_t newLqi);
+#if defined(ZB_ROUTER_ROLE)
+void zb_nwk_router_peer_link_stats_get(uint32_t *tx_success, uint32_t *tx_no_ack);
+#endif
 void zb_MacMcpsDataConfirmHandler(void *arg);
 void zb_MacMcpsDataIndicationHandler(void *arg);
 
