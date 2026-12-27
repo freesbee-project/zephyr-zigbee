@@ -26,7 +26,7 @@ typedef char apsIntrpReq[(INTRP_STUB_OFF >= sizeof(aps_data_req_t)) ? 1 : -1];
 
 /* PAN identifier of the last inter-PAN sender, for a reply to that PAN
  * (aps.md 9). No header names the accessor; see the report. */
-u16 aps_interPanPeerPanId;
+uint16_t aps_interPanPeerPanId;
 
 /* What the confirm of a sent frame needs; NWK reports only the handle. The
  * slots are one event buffer, held while any confirm is awaited. */
@@ -37,22 +37,22 @@ u16 aps_interPanPeerPanId;
 static apsdeDataConf_t *intrpPending;
 
 /* The oldest slot is reused when all are busy. */
-static u8 intrpNext;
+static uint8_t intrpNext;
 
 static void intrpRelease(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < INTRP_PENDING; i++) {
 		if (intrpPending[i].status) {
 			return;
 		}
 	}
-	(void)ev_buf_free((u8 *)intrpPending);
+	(void)ev_buf_free((uint8_t *)intrpPending);
 	intrpPending = NULL;
 }
 
-bool aps_interPanConfirm(u8 handle, u8 status)
+bool aps_interPanConfirm(uint8_t handle, uint8_t status)
 {
 	apsdeDataConf_t *c, cnf;
 
@@ -86,8 +86,8 @@ void aps_interPanSend(zb_buf_t *buf)
 	aps_data_req_t req;
 	nlde_data_req_t nr;
 	apsdeDataConf_t cnf;
-	u8 *nsdu, *p;
-	u8 mode, hl, len, status;
+	uint8_t *nsdu, *p;
+	uint8_t mode, hl, len, status;
 
 	memcpy(&req, buf->buf, sizeof req);
 	mode = req.dst_addr_mode;
@@ -96,7 +96,7 @@ void aps_interPanSend(zb_buf_t *buf)
 
 	status = APS_STATUS_INVALID_PARAMETER;
 	if (req.asdu == NULL || req.asdu < buf->buf ||
-	    (u16)(req.asdu - buf->buf) + len > ZB_BUF_SIZE) {
+	    (uint16_t)(req.asdu - buf->buf) + len > ZB_BUF_SIZE) {
 		goto fail;
 	}
 	/* Binding (0x00 and others) has no inter-PAN form. */
@@ -105,7 +105,7 @@ void aps_interPanSend(zb_buf_t *buf)
 		goto fail;
 	}
 	status = APS_STATUS_ASDU_TOO_LONG;
-	if ((u16)INTRP_STUB_OFF + 2 + hl + len > ZB_BUF_SIZE) {
+	if ((uint16_t)INTRP_STUB_OFF + 2 + hl + len > ZB_BUF_SIZE) {
 		goto fail;
 	}
 
@@ -124,7 +124,7 @@ void aps_interPanSend(zb_buf_t *buf)
 
 	memset(&nr, 0, sizeof nr);
 	nr.nsdu = nsdu;
-	nr.nsduLen = (u8)(hl + len);
+	nr.nsduLen = (uint8_t)(hl + len);
 	nr.ndsuHandle = req.handle;
 	if (mode == APS_LONG_DSTADDR_WITHEP) {
 		nr.addrMode = ZB_ADDR_64BIT_DEV;
@@ -146,7 +146,7 @@ void aps_interPanSend(zb_buf_t *buf)
 			memset(intrpPending, 0, INTRP_SIZE);
 		}
 		intrpCnfFill(&intrpPending[intrpNext], &req);
-		intrpNext = (u8)((intrpNext + 1) % INTRP_PENDING);
+		intrpNext = (uint8_t)((intrpNext + 1) % INTRP_PENDING);
 	}
 	nwk_interPanDataReq(buf, 0xFFFF);
 	return;
@@ -165,22 +165,22 @@ void aps_interPanDataIndCb(void *p)
 	zb_buf_t *buf = (zb_buf_t *)p;
 	zb_mscp_data_ind_t mi;
 	aps_data_ind_t ind;
-	const u8 *f;
-	u8 n, hl, ep, fc;
-	u16 off;
+	const uint8_t *f;
+	uint8_t n, hl, ep, fc;
+	uint16_t off;
 
 	memcpy(&mi, buf->buf, sizeof mi);
 	if (mi.msdu == NULL || mi.msdu < buf->buf) {
 		goto drop;
 	}
-	off = (u16)(mi.msdu - buf->buf);
+	off = (uint16_t)(mi.msdu - buf->buf);
 	n = mi.msduLength;
 	if (off + n > ZB_BUF_SIZE || n <= 2) {
 		goto drop;
 	}
 	/* The first two octets are the NWK stub; APS starts behind them. */
 	f = mi.msdu + 2;
-	n = (u8)(n - 2);
+	n = (uint8_t)(n - 2);
 	fc = f[0];
 	if (APS_FC_TYPE(fc) != APS_FC_INTERPAN || APS_FC_DELIVERY(fc) == 1) {
 		goto drop;
@@ -189,7 +189,7 @@ void aps_interPanDataIndCb(void *p)
 	if (n < hl) {
 		goto drop;
 	}
-	n = (u8)(n - hl);
+	n = (uint8_t)(n - hl);
 	if (INTRP_RX_OFF + n > ZB_BUF_SIZE) {
 		goto drop;
 	}
@@ -236,7 +236,7 @@ void aps_interPanDataIndCb(void *p)
 	/* The ASDU moves behind the indication; the source may overlap it. */
 	memmove(buf->buf + INTRP_RX_OFF, f + hl, n);
 	memcpy(buf->buf, &ind, sizeof ind);
-	tl_zbTaskPost(af_aps_data_entry, buf);
+	zb_TaskPost(af_aps_data_entry, buf);
 	return;
 
 drop:

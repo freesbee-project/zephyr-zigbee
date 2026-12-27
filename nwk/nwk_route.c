@@ -34,59 +34,59 @@
 /* The fields of the NWK header of a request that are sent again. The others
  * are absent from a request, or follow from these. */
 typedef struct {
-	u16 dstAddr;
-	u16 srcAddr;
+	uint16_t dstAddr;
+	uint16_t srcAddr;
 	nwkFrameCtrl_t frameControl;
 	nwkMcastCtrl_t mcastControl;
-	u8 radius;
-	u8 seqNum;
+	uint8_t radius;
+	uint8_t seqNum;
 	extAddr_t srcIeeeAddr;
 } rreqHdr_t;
 
 typedef struct {
 	ev_timer_event_t *timer;
-	u16 sender;     /* MAC sender of the cheapest request (foreign) */
-	u8 forwardCost; /* cheapest path cost back to the originator */
-	u8 residCost;   /* cheapest reply seen */
+	uint16_t sender;     /* MAC sender of the cheapest request (foreign) */
+	uint8_t forwardCost; /* cheapest path cost back to the originator */
+	uint8_t residCost;   /* cheapest reply seen */
 	rreqHdr_t hdr;  /* header of the request, as it is sent */
 	nwkCmd_routeReq_t rreq;
-	u8 expiry; /* s left */
-	u8 toSend; /* transmissions still to make by the timer */
-	u8 used: 1;
-	u8 own: 1;
-	u8 replied: 1;
+	uint8_t expiry; /* s left */
+	uint8_t toSend; /* transmissions still to make by the timer */
+	uint8_t used: 1;
+	uint8_t own: 1;
+	uint8_t replied: 1;
 } _attribute_aligned_(4) rdisc_t;
 
 static rdisc_t rdisc[RDISC_NUM];
-static u8 rreqSeq; /* identifier of the last own request */
-static u8 m2oLeft; /* s until the next many-to-one request, 0 idle */
+static uint8_t rreqSeq; /* identifier of the last own request */
+static uint8_t m2oLeft; /* s until the next many-to-one request, 0 idle */
 static bool m2oNoCache;
 
-static nwk_routingTabEntry_t *routeGet(u16 dst);
+static nwk_routingTabEntry_t *routeGet(uint16_t dst);
 
 /* ---- small helpers ----------------------------------------------------- */
 
-static u8 costSum(u8 a, u8 b)
+static uint8_t costSum(uint8_t a, uint8_t b)
 {
-	u16 s = (u16)a + b;
+	uint16_t s = (uint16_t)a + b;
 
-	return (s > COST_UNKNOWN) ? COST_UNKNOWN : (u8)s;
+	return (s > COST_UNKNOWN) ? COST_UNKNOWN : (uint8_t)s;
 }
 
 /* Extended address of a device: our own, or one of the address map. */
-static bool ieeeOf(u16 addr, u8 *ext)
+static bool ieeeOf(uint16_t addr, uint8_t *ext)
 {
 	if (addr == NIB_NETWORK_ADDRESS()) {
 		memcpy(ext, NIB_IEEE_ADDRESS(), EXT_ADDR_LEN);
 		return TRUE;
 	}
-	return tl_zbExtAddrByShortAddr(addr, ext, NULL) == 0 && !ZB_IS_64BIT_ADDR_ZERO(ext);
+	return zb_ExtAddrByShortAddr(addr, ext, NULL) == 0 && !ZB_IS_64BIT_ADDR_ZERO(ext);
 }
 
 /* The cost of a link is the larger of both directions (symLink). */
-static bool costBelowThreshold(const tl_zb_normal_neighbor_entry_t *e)
+static bool costBelowThreshold(const zb_normal_neighbor_entry_t *e)
 {
-	u8 c = nwk_linkCost(e);
+	uint8_t c = nwk_linkCost(e);
 
 	if (e->outgoingCost > c) {
 		c = e->outgoingCost;
@@ -96,12 +96,12 @@ static bool costBelowThreshold(const tl_zb_normal_neighbor_entry_t *e)
 
 /* A router or coordinator neighbour that is not a child, heard, and neither
  * of the two given addresses. ZBI_ADDR_NONE when there is none. */
-static u16 pickRouterNeighbour(u16 avoid1, u16 avoid2)
+static uint16_t pickRouterNeighbour(uint16_t avoid1, uint16_t avoid2)
 {
-	tl_zb_normal_neighbor_entry_t *n;
+	zb_normal_neighbor_entry_t *n;
 
 	for (n = nwk_nbNext(NULL); n; n = nwk_nbNext(n)) {
-		u16 a = nwk_nbShort(n);
+		uint16_t a = nwk_nbShort(n);
 
 		if (n->deviceType == NWK_DEVICE_TYPE_ED || n->relationship == NEIGHBOR_IS_CHILD) {
 			continue;
@@ -148,9 +148,9 @@ static void routeInactive(nwk_routingTabEntry_t *r)
 	r->transFail = 0;
 }
 
-static nwk_routingTabEntry_t *routeGet(u16 dst)
+static nwk_routingTabEntry_t *routeGet(uint16_t dst)
 {
-	u16 i;
+	uint16_t i;
 
 	if (dst == NWK_BROADCAST_RESERVED) {
 		return NULL;
@@ -169,12 +169,12 @@ static nwk_routingTabEntry_t *routeGet(u16 dst)
  * discovery or many-to-one routes last. NULL off a network or without place.
  * joinAccept does not matter, unlike in nwk-routing.md 2: BDB sets it after the
  * exchange of the link key, which already needs a route. */
-static nwk_routingTabEntry_t *routeAlloc(u16 dst)
+static nwk_routingTabEntry_t *routeAlloc(uint16_t dst)
 {
 	nwk_routingTabEntry_t *r = routeGet(dst);
 	nwk_routingTabEntry_t *best = NULL;
-	u8 bestRank = 0xff;
-	u16 i;
+	uint8_t bestRank = 0xff;
+	uint16_t i;
 
 	if (r) {
 		return r;
@@ -185,7 +185,7 @@ static nwk_routingTabEntry_t *routeAlloc(u16 dst)
 	for (i = 0; i < ROUTING_TABLE_SIZE; i++) {
 		nwk_routingTabEntry_t *e = &g_routingTab[i];
 		bool busy = e->manyToOne || routeDiscovering(e);
-		u8 rank;
+		uint8_t rank;
 
 		if (routeIsFree(e)) {
 			rank = 0;
@@ -213,7 +213,7 @@ static nwk_routingTabEntry_t *routeAlloc(u16 dst)
 }
 
 /* Creates or refreshes the route to dst through nextHop. */
-static nwk_routingTabEntry_t *routeSet(u16 dst, u16 nextHop, u8 cost, nwk_routeState_t st)
+static nwk_routingTabEntry_t *routeSet(uint16_t dst, uint16_t nextHop, uint8_t cost, nwk_routeState_t st)
 {
 	nwk_routingTabEntry_t *r = routeAlloc(dst);
 
@@ -228,9 +228,9 @@ static nwk_routingTabEntry_t *routeSet(u16 dst, u16 nextHop, u8 cost, nwk_routeS
 }
 
 /* Removes the routes to addr and through it. */
-void nwk_routeForget(u16 addr)
+void nwk_routeForget(uint16_t addr)
 {
-	u16 i;
+	uint16_t i;
 
 	for (i = 0; i < ROUTING_TABLE_SIZE; i++) {
 		nwk_routingTabEntry_t *r = &g_routingTab[i];
@@ -244,9 +244,9 @@ void nwk_routeForget(u16 addr)
 /* ---- route records (coordinator, nwk-routing.md 5.2) ------------------- */
 
 #if ZB_COORDINATOR_ROLE
-static nwk_routeRecordTabEntry_t *rrecFind(u16 nwkAddr)
+static nwk_routeRecordTabEntry_t *rrecFind(uint16_t nwkAddr)
 {
-	u16 i;
+	uint16_t i;
 
 	for (i = 0; i < NWK_ROUTE_RECORD_TABLE_SIZE; i++) {
 		if (g_routeRecTab[i].used && g_routeRecTab[i].nwkAddr == nwkAddr) {
@@ -258,11 +258,11 @@ static nwk_routeRecordTabEntry_t *rrecFind(u16 nwkAddr)
 
 /* A new record replaces the one of the same device; a full table drops the
  * record with the largest forgetCnt. */
-static void rrecStore(u16 src, u8 cnt, const u8 *list)
+static void rrecStore(uint16_t src, uint8_t cnt, const uint8_t *list)
 {
 	nwk_routeRecordTabEntry_t *slot = rrecFind(src);
-	u16 i;
-	u8 k;
+	uint16_t i;
+	uint8_t k;
 
 	if (cnt > NWK_MAX_SOURCE_ROUTE) {
 		return;
@@ -292,10 +292,10 @@ static void rrecStore(u16 src, u8 cnt, const u8 *list)
 }
 
 /* Deletes the records of dst and those through the failed hop. */
-static void rrecDeleteUsing(u16 hop, u16 dst)
+static void rrecDeleteUsing(uint16_t hop, uint16_t dst)
 {
-	u16 i;
-	u8 k;
+	uint16_t i;
+	uint8_t k;
 
 	for (i = 0; i < NWK_ROUTE_RECORD_TABLE_SIZE; i++) {
 		nwk_routeRecordTabEntry_t *e = &g_routeRecTab[i];
@@ -327,7 +327,7 @@ static void rdiscStop(rdisc_t *d)
 
 static rdisc_t *rdiscAlloc(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < RDISC_NUM; i++) {
 		if (!rdisc[i].used) {
@@ -343,9 +343,9 @@ static rdisc_t *rdiscAlloc(void)
 
 /* The discovery of an own request for dst (key is the destination) or of a
  * relayed one (key is the originator). reqId < 0: any. */
-static rdisc_t *rdiscFind(bool own, u16 key, int reqId)
+static rdisc_t *rdiscFind(bool own, uint16_t key, int reqId)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < RDISC_NUM; i++) {
 		rdisc_t *d = &rdisc[i];
@@ -397,7 +397,7 @@ static int rdiscTimerCb(void *data)
 }
 
 /* Starts the timer that makes the next transmissions. */
-static void rdiscArm(rdisc_t *d, u32 firstMs)
+static void rdiscArm(rdisc_t *d, uint32_t firstMs)
 {
 	if (d->timer) {
 		ev_timer_taskCancel(&d->timer);
@@ -427,7 +427,7 @@ static void routeValidate(nwk_routingTabEntry_t *r)
 /* Expiry of a discovery (nwk-routing.md 4.6). */
 static void rdiscExpire(rdisc_t *d)
 {
-	u16 dst = d->rreq.dstAddr;
+	uint16_t dst = d->rreq.dstAddr;
 	bool own = d->own;
 	nwk_routingTabEntry_t *r = routeGet(dst);
 
@@ -467,8 +467,8 @@ static void rreqHdrSave(rreqHdr_t *s, const nwk_hdr_t *h)
 
 /* Header and command of a route request. The header carries 0xfffc; the
  * destination IEEE address is added when it is known (unicast). */
-static void rreqBuild(nwkCmd_t *cmd, nwk_hdr_t *h, u16 dst, bool group, u8 manyToOne, u8 reqId,
-		      u8 radius)
+static void rreqBuild(nwkCmd_t *cmd, nwk_hdr_t *h, uint16_t dst, bool group, uint8_t manyToOne, uint8_t reqId,
+		      uint8_t radius)
 {
 	memset(cmd, 0, sizeof(*cmd));
 	cmd->cmdId = NWK_CMD_ROUTE_REQUEST;
@@ -484,7 +484,7 @@ static void rreqBuild(nwkCmd_t *cmd, nwk_hdr_t *h, u16 dst, bool group, u8 manyT
 }
 
 /* Starts a discovery of a device or group. radius 0 means 2 * maxDepth. */
-static bool routeDiscoverWith(u16 dst, bool group, u8 radius)
+static bool routeDiscoverWith(uint16_t dst, bool group, uint8_t radius)
 {
 	nwk_routingTabEntry_t *r;
 	rdisc_t *d;
@@ -522,13 +522,13 @@ static bool routeDiscoverWith(u16 dst, bool group, u8 radius)
 	return TRUE;
 }
 
-bool nwk_routeDiscover(u16 dst, bool group)
+bool nwk_routeDiscover(uint16_t dst, bool group)
 {
 	return routeDiscoverWith(dst, group, 0);
 }
 
 /* Many-to-one request of this concentrator; repeated by the second tick. */
-static void m2oSend(bool noCache, u8 radius)
+static void m2oSend(bool noCache, uint8_t radius)
 {
 	nwkCmd_t cmd;
 	nwk_hdr_t h;
@@ -543,7 +543,7 @@ static void m2oSend(bool noCache, u8 radius)
 
 /* Whether this device is the destination of a request: itself, an end device
  * child, or a group it belongs to (nwk-routing.md 4.4). */
-static bool reqDestIsMe(u16 dst, bool group)
+static bool reqDestIsMe(uint16_t dst, bool group)
 {
 	if (group && aps_group_search_by_addr(dst) != NULL) {
 		return TRUE;
@@ -552,8 +552,8 @@ static bool reqDestIsMe(u16 dst, bool group)
 }
 
 /* A route reply of this device to the recorded sender of a request. */
-static void rrepSend(u16 next, u16 orig, u16 responder, u8 reqId, u8 pathCost, bool multicast,
-		     u8 radius)
+static void rrepSend(uint16_t next, uint16_t orig, uint16_t responder, uint8_t reqId, uint8_t pathCost, bool multicast,
+		     uint8_t radius)
 {
 	nwkCmd_t cmd;
 	nwk_frame_t f;
@@ -577,9 +577,9 @@ static void rrepSend(u16 next, u16 orig, u16 responder, u8 reqId, u8 pathCost, b
 }
 
 /* Reply of this device for a request that reached it. */
-static void rrepAnswer(const rdisc_t *d, u16 responder)
+static void rrepAnswer(const rdisc_t *d, uint16_t responder)
 {
-	tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(d->sender);
+	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(d->sender);
 
 	if (e != NULL) {
 		rrepSend(d->sender, d->hdr.srcAddr, responder, d->rreq.routeReqId, nwk_linkCost(e),
@@ -589,9 +589,9 @@ static void rrepAnswer(const rdisc_t *d, u16 responder)
 
 /* Starts the relay of a request: first after a random jitter of 2 R ms, then
  * NWKC_RREQ_RETRIES repeats. A better request replaces a waiting one. */
-static void rreqRelayStart(rdisc_t *d, const nwk_rx_t *rx, const nwkCmd_t *cmd, u8 total)
+static void rreqRelayStart(rdisc_t *d, const nwk_rx_t *rx, const nwkCmd_t *cmd, uint8_t total)
 {
-	u32 delay = 2u * (RREQ_JITTER_BASE_MS + zb_random() % RREQ_JITTER_SPAN_MS);
+	uint32_t delay = 2u * (RREQ_JITTER_BASE_MS + zb_random() % RREQ_JITTER_SPAN_MS);
 
 	rreqHdrSave(&d->hdr, &rx->hdr);
 	d->hdr.radius--;
@@ -606,13 +606,13 @@ static void rreqRelayStart(rdisc_t *d, const nwk_rx_t *rx, const nwkCmd_t *cmd, 
 
 void nwk_routeReqCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(rx->macSrc);
+	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(rx->macSrc);
 	bool m2o = cmd->rreq.options.manyToOne != 0;
 	bool noCache = cmd->rreq.options.manyToOne == 2;
 	bool group = cmd->rreq.options.multicast != 0;
-	u16 orig = rx->hdr.srcAddr;
-	u16 dst = cmd->rreq.dstAddr;
-	u8 cost, total;
+	uint16_t orig = rx->hdr.srcAddr;
+	uint16_t dst = cmd->rreq.dstAddr;
+	uint8_t cost, total;
 	rdisc_t *d;
 
 	if (e == NULL) {
@@ -694,11 +694,11 @@ drop:
 /* Reply of a relay or a destination to a route request (nwk-routing.md 4.5). */
 void nwk_routeReplyCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(rx->macSrc);
-	u16 orig = cmd->rrep.originatorAddr;
-	u16 resp = cmd->rrep.responderAddr;
+	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(rx->macSrc);
+	uint16_t orig = cmd->rrep.originatorAddr;
+	uint16_t resp = cmd->rrep.responderAddr;
 	bool multicast = cmd->rrep.options.multicast != 0;
-	u8 total;
+	uint8_t total;
 	rdisc_t *d;
 
 	if (e == NULL) {
@@ -744,8 +744,8 @@ void nwk_routeReplyCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 	}
 	/* Forward the reply to the recorded sender, the hop cost added. */
 	{
-		tl_zb_normal_neighbor_entry_t *back = nwk_neTblGetByShortAddr(d->sender);
-		u8 radius = (rx->hdr.radius > 1) ? (u8)(rx->hdr.radius - 1) : 1;
+		zb_normal_neighbor_entry_t *back = nwk_neTblGetByShortAddr(d->sender);
+		uint8_t radius = (rx->hdr.radius > 1) ? (uint8_t)(rx->hdr.radius - 1) : 1;
 
 		if (back != NULL) {
 			rrepSend(d->sender, orig, resp, cmd->rrep.routeReqId,
@@ -772,7 +772,7 @@ void nwk_routeRecordCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 /* A route record of this device or of an end device child, sent before a data
  * frame towards a many-to-one route. The record of a child names the child as
  * source and holds this device as its only relay. */
-static void rrecSend(u16 nwkSrc, bool ownSrc, u16 conc, u16 next, u8 cnt, u8 *list)
+static void rrecSend(uint16_t nwkSrc, bool ownSrc, uint16_t conc, uint16_t next, uint8_t cnt, uint8_t *list)
 {
 	nwk_hdr_t h;
 	nwkCmd_t cmd;
@@ -795,8 +795,8 @@ static void rrecSend(u16 nwkSrc, bool ownSrc, u16 conc, u16 next, u8 cnt, u8 *li
  * room for another relay, or is malformed. */
 static bool rrecAppend(nwk_frame_t *f)
 {
-	u8 cnt;
-	u16 need;
+	uint8_t cnt;
+	uint16_t need;
 	nwk_hdr_t h;
 	bool secure = (f->flags & NWK_TXF_SECURE) != 0;
 
@@ -812,7 +812,7 @@ static bool rrecAppend(nwk_frame_t *f)
 	}
 	h = f->hdr;
 	h.frameControl.security = secure ? 1 : 0;
-	need = (u16)getNwkHdrSize(&h) + f->len + 2 + (secure ? SS_MIC_LEN : 0);
+	need = (uint16_t)getNwkHdrSize(&h) + f->len + 2 + (secure ? SS_MIC_LEN : 0);
 	if (need > NWK_MAX_FRAME) {
 		return FALSE;
 	}
@@ -820,21 +820,21 @@ static bool rrecAppend(nwk_frame_t *f)
 		return FALSE;
 	}
 	zbi_put16(f->payload + 2 + 2 * cnt, NIB_NETWORK_ADDRESS());
-	f->payload[1] = (u8)(cnt + 1);
-	f->len = (u8)(f->len + 2);
+	f->payload[1] = (uint8_t)(cnt + 1);
+	f->len = (uint8_t)(f->len + 2);
 	return TRUE;
 }
 
 /* ---- network status (nwk-frames.md 3.3, nwk-routing.md 6) -------------- */
 
-static bool isCommand(const nwk_frame_t *f, u8 cmdId)
+static bool isCommand(const nwk_frame_t *f, uint8_t cmdId)
 {
 	return f->hdr.frameControl.frameType == FRAME_TYPE_COMMAND && f->len >= 2 &&
 	       f->payload[0] == cmdId;
 }
 
 /* Status command to a neighbour chosen by the caller, not by routing. */
-static void statusVia(u16 conc, u16 next, u8 code, u16 addr)
+static void statusVia(uint16_t conc, uint16_t next, uint8_t code, uint16_t addr)
 {
 	nwk_hdr_t h;
 	nwk_frame_t f;
@@ -845,7 +845,7 @@ static void statusVia(u16 conc, u16 next, u8 code, u16 addr)
 	}
 }
 
-void nwk_statusSend(u16 dst, u8 status, u16 addr)
+void nwk_statusSend(uint16_t dst, uint8_t status, uint16_t addr)
 {
 	nwk_hdr_t h;
 	nwk_frame_t f;
@@ -859,19 +859,19 @@ void nwk_statusSend(u16 dst, u8 status, u16 addr)
 	}
 }
 
-void tl_zbNwkSendNwkStatusCmd(void *arg, nwk_hdr_t *pNwkHdr, nwkCmd_t *pNwkStatus, u8 handle)
+void zb_NwkSendNwkStatusCmd(void *arg, nwk_hdr_t *pNwkHdr, nwkCmd_t *pNwkStatus, uint8_t handle)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nwk_hdr_t h = *pNwkHdr;
 	nwkCmd_t cmd = *pNwkStatus;
 	nwk_frame_t f;
-	u8 *p = NULL;
+	uint8_t *p = NULL;
 
 	if (cmd.cmdId != NWK_CMD_NETWORK_STATUS) {
 		zb_buf_free(buf);
 		return;
 	}
-	TL_BUF_INITIAL_ALLOC(buf, NWK_ALLOC_LEN, p, u8 *);
+	ZB_BUF_INITIAL_ALLOC(buf, NWK_ALLOC_LEN, p, uint8_t *);
 	if (p == NULL) {
 		zb_buf_free(buf);
 		return;
@@ -892,11 +892,11 @@ void tl_zbNwkSendNwkStatusCmd(void *arg, nwk_hdr_t *pNwkHdr, nwkCmd_t *pNwkStatu
 
 /* Network status of the transit of a many-to-one failure (nwk-routing.md 6):
  * a direct neighbour concentrator, else the route, else another router. */
-static u16 transitManyToOne(nwk_frame_t *f, u16 macSrc)
+static uint16_t transitManyToOne(nwk_frame_t *f, uint16_t macSrc)
 {
-	u16 conc = f->hdr.dstAddr;
+	uint16_t conc = f->hdr.dstAddr;
 	nwk_routingTabEntry_t *r = routeGet(conc);
-	tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(conc);
+	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(conc);
 
 	if (r != NULL && r->nextHopAddr == macSrc) {
 		routeFree(r);
@@ -911,7 +911,7 @@ static u16 transitManyToOne(nwk_frame_t *f, u16 macSrc)
 	return pickRouterNeighbour(macSrc, ZBI_ADDR_NONE);
 }
 
-void nwk_routeLinkFailed(u16 addr)
+void nwk_routeLinkFailed(uint16_t addr)
 {
 	nwk_routingTabEntry_t *r = routeGet(addr);
 
@@ -925,25 +925,25 @@ void nwk_routeLinkFailed(u16 addr)
  * failure for us ends our route to that address (R22 3.6.3.7). */
 void nwk_statusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	u8 code = cmd->nwkStatus.statusCode;
-	u16 addr = cmd->nwkStatus.dstAddr;
+	uint8_t code = cmd->nwkStatus.statusCode;
+	uint16_t addr = cmd->nwkStatus.dstAddr;
 
 	if ((code == NWK_COMMAND_STATUS_NONE_TREE_LINK_FAILURE ||
 	     code == NWK_COMMAND_STATUS_TREE_LINK_FAILURE) &&
 	    !ZB_NWK_IS_ADDRESS_BROADCAST(rx->hdr.dstAddr)) {
 		nwk_routeLinkFailed(addr);
 	}
-	tl_zbNwkNlmeNwkStatusInd(rx->buf, addr, (nwk_statusCode_t)code);
+	zb_NwkNlmeNwkStatusInd(rx->buf, addr, (nwk_statusCode_t)code);
 }
 
 /* ---- route maintenance (nwk-routing.md 6) ------------------------------ */
 
-void nwk_routeTxResult(u16 nwkSrc, u16 nwkDst, u16 nextHop, u8 status, bool sourceRouted)
+void nwk_routeTxResult(uint16_t nwkSrc, uint16_t nwkDst, uint16_t nextHop, uint8_t status, bool sourceRouted)
 {
-	tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(nextHop);
+	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(nextHop);
 	nwk_routingTabEntry_t *r = sourceRouted ? NULL : routeGet(nwkDst);
 	bool own = nwkSrc == NIB_NETWORK_ADDRESS();
-	u8 oldN, oldR;
+	uint8_t oldN, oldR;
 	bool failed;
 
 	if (r != NULL && r->nextHopAddr != nextHop) {
@@ -998,8 +998,8 @@ void nwk_routeTxResult(u16 nwkSrc, u16 nwkDst, u16 nextHop, u8 status, bool sour
 	}
 	if (r->manyToOne) {
 		nwk_routingTabEntry_t *back = routeGet(nwkSrc);
-		u16 avoid = (back != NULL) ? back->nextHopAddr : ZBI_ADDR_NONE;
-		u16 via;
+		uint16_t avoid = (back != NULL) ? back->nextHopAddr : ZBI_ADDR_NONE;
+		uint16_t via;
 
 		routeInactive(r);
 		if (!own) {
@@ -1017,9 +1017,9 @@ void nwk_routeTxResult(u16 nwkSrc, u16 nwkDst, u16 nextHop, u8 status, bool sour
 	}
 }
 
-bool nwk_routeUsesNeighbor(u16 shortAddr)
+bool nwk_routeUsesNeighbor(uint16_t shortAddr)
 {
-	u16 i;
+	uint16_t i;
 
 	for (i = 0; i < ROUTING_TABLE_SIZE; i++) {
 		const nwk_routingTabEntry_t *r = &g_routingTab[i];
@@ -1032,7 +1032,7 @@ bool nwk_routeUsesNeighbor(u16 shortAddr)
 	return FALSE;
 }
 
-void nwk_routeRecordArrived(u16 src)
+void nwk_routeRecordArrived(uint16_t src)
 {
 	nwk_routingTabEntry_t *r = routeGet(src);
 
@@ -1041,7 +1041,7 @@ void nwk_routeRecordArrived(u16 src)
 	}
 }
 
-void nwk_routeRecordForget(u16 shortAddr)
+void nwk_routeRecordForget(uint16_t shortAddr)
 {
 #if ZB_COORDINATOR_ROLE
 	rrecDeleteUsing(ZBI_ADDR_NONE, shortAddr);
@@ -1057,13 +1057,13 @@ static bool isRouteRecordFrame(const nwk_frame_t *f)
 	return isCommand(f, NWK_CMD_ROUTE_RECORD);
 }
 
-u16 nwk_routeNextHop(nwk_frame_t *f, bool relayed, u16 macSrc)
+uint16_t nwk_routeNextHop(nwk_frame_t *f, bool relayed, uint16_t macSrc)
 {
-	u16 dst = f->hdr.dstAddr;
-	u16 next = ZBI_ADDR_NONE;
+	uint16_t dst = f->hdr.dstAddr;
+	uint16_t next = ZBI_ADDR_NONE;
 	bool group = f->hdr.frameControl.multicastFlg != 0;
 	nwk_routingTabEntry_t *r;
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	if (relayed) {
 		ZBI_DIAG(relayedUcast);
@@ -1085,7 +1085,7 @@ u16 nwk_routeNextHop(nwk_frame_t *f, bool relayed, u16 macSrc)
 			f->hdr.frameControl.srcRoute = 1;
 			f->hdr.srcRouteSubframe.relayCnt = rec->relayCnt;
 			f->hdr.srcRouteSubframe.relayIdx = rec->relayCnt - 1;
-			f->hdr.srcRouteSubframe.relayList = (u8 *)rec->path;
+			f->hdr.srcRouteSubframe.relayList = (uint8_t *)rec->path;
 			return rec->path[rec->relayCnt - 1];
 		}
 	}
@@ -1125,7 +1125,7 @@ u16 nwk_routeNextHop(nwk_frame_t *f, bool relayed, u16 macSrc)
 				rrecSend(NIB_NETWORK_ADDRESS(), TRUE, dst, next, 0, NULL);
 			}
 		} else if (nwk_edChildGet(f->hdr.srcAddr)) {
-			u8 own[2];
+			uint8_t own[2];
 
 			zbi_put16(own, NIB_NETWORK_ADDRESS());
 			rrecSend(f->hdr.srcAddr, FALSE, dst, next, 1, own);
@@ -1138,7 +1138,7 @@ u16 nwk_routeNextHop(nwk_frame_t *f, bool relayed, u16 macSrc)
 
 void nwk_routeInit(void)
 {
-	u16 i;
+	uint16_t i;
 
 	for (i = 0; i < ROUTING_TABLE_SIZE; i++) {
 		routeFree(&g_routingTab[i]);
@@ -1156,8 +1156,8 @@ void nwk_routeInit(void)
 
 void nwk_routeSecondTick(void)
 {
-	u16 i;
-	u8 k;
+	uint16_t i;
+	uint8_t k;
 
 	for (i = 0; i < ROUTING_TABLE_SIZE; i++) {
 		nwk_routingTabEntry_t *r = &g_routingTab[i];
@@ -1191,7 +1191,7 @@ void nwk_routeSecondTick(void)
 
 /* ---- NLME-ROUTE-DISCOVERY (nwk-routing.md 4.2) ------------------------- */
 
-void tl_zbNwkNlmeRouteDiscRequestHandler(void *arg)
+void zb_NwkNlmeRouteDiscRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_routeDisc_req_t req __attribute__((aligned(4)));
@@ -1227,7 +1227,7 @@ void tl_zbNwkNlmeRouteDiscRequestHandler(void *arg)
 		}
 	}
 	memcpy(buf->buf, &cnf, sizeof(cnf));
-	TL_SCHEDULE_TASK(zdo_nlmeRouteDiscCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeRouteDiscCnf, buf);
 }
 
 #endif /* ZB_ROUTER_ROLE */

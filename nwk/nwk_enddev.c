@@ -29,25 +29,25 @@
 #define ED_TIMER_MIN_MS 1u
 
 /* Time of macResponseWaitTime (respWaitTime x 15.36 ms). */
-static u32 respWaitMs(void)
+static uint32_t respWaitMs(void)
 {
-	u32 ms = ((u32)g_zbMacPib.respWaitTime * 15360u) / 1000u;
+	uint32_t ms = ((uint32_t)g_zbMacPib.respWaitTime * 15360u) / 1000u;
 
 	return (ms == 0) ? ED_TIMER_MIN_MS : ms;
 }
 
 /* Address of the parent, or ZBI_ADDR_NONE. */
-static u16 parentShort(void)
+static uint16_t parentShort(void)
 {
 	if (nwk_parentGet() == NULL) {
 		return ZBI_ADDR_NONE;
 	}
-	return tl_zbNeighborParentShortAddrGet();
+	return zb_NeighborParentShortAddrGet();
 }
 
 /* Turns buf into a poll of the parent for purpose and hands it to the MAC.
  * FALSE: the MAC did not take it; buf is still the caller's. */
-static bool edPollPost(zb_buf_t *buf, u8 purpose)
+static bool edPollPost(zb_buf_t *buf, uint8_t purpose)
 {
 	mac_mlme_poll_req_t req;
 
@@ -57,11 +57,11 @@ static bool edPollPost(zb_buf_t *buf, u8 purpose)
 	req.coordAddr.shortAddr = parentShort();
 	memcpy(buf->buf, &req, sizeof req);
 	buf->hdr.handle = purpose;
-	return tl_zbMacPollRequest(buf) == ZB_RET_OK;
+	return zb_MacPollRequest(buf) == ZB_RET_OK;
 }
 
 /* A poll of the parent in a new buffer. */
-static bool edPollSend(u8 purpose)
+static bool edPollSend(uint8_t purpose)
 {
 	zb_buf_t *buf;
 
@@ -84,7 +84,7 @@ static bool edPollSend(u8 purpose)
 void nwk_parentLinkFailed(void)
 {
 	zb_buf_t *buf;
-	u16 parent = parentShort();
+	uint16_t parent = parentShort();
 
 	if (parent == ZBI_ADDR_NONE) {
 		return;
@@ -93,7 +93,7 @@ void nwk_parentLinkFailed(void)
 	if (buf == NULL) {
 		return;
 	}
-	tl_zbNwkNlmeNwkStatusInd(buf, parent, NWK_COMMAND_STATUS_PARENT_LINK_FAILURE);
+	zb_NwkNlmeNwkStatusInd(buf, parent, NWK_COMMAND_STATUS_PARENT_LINK_FAILURE);
 }
 
 /* Frame pending in a received frame: one more data poll. */
@@ -109,19 +109,19 @@ static ev_timer_event_t rspTimer;  /* macResponseWaitTime after a request */
 static ev_timer_event_t autoTimer; /* automatic polls after own data */
 
 static bool kaOn;         /* keepalive running */
-static u8 kaEnum;         /* requested timeout the keepalive follows */
+static uint8_t kaEnum;         /* requested timeout the keepalive follows */
 static bool rspWait;      /* a timeout request awaits its response */
 static bool rspKeepalive; /* ...and that request is a keepalive */
-static u8 sentEnum;       /* last timeout request sent */
-static u8 sentCfg;
-static u8 autoLeft; /* automatic polls still to send */
+static uint8_t sentEnum;       /* last timeout request sent */
+static uint8_t sentCfg;
+static uint8_t autoLeft; /* automatic polls still to send */
 
-static void edTimeoutReqSend(u8 reqEnum, u8 cfg, bool keepalive);
+static void edTimeoutReqSend(uint8_t reqEnum, uint8_t cfg, bool keepalive);
 
-static u32 kaPeriodMs(u8 reqEnum)
+static uint32_t kaPeriodMs(uint8_t reqEnum)
 {
 	/* One third of the timeout (nwk-join.md 9.2). */
-	return (u32)REQUESTED_TIMEOUT_VALUE_GET(reqEnum) * 1000u / 3u;
+	return (uint32_t)REQUESTED_TIMEOUT_VALUE_GET(reqEnum) * 1000u / 3u;
 }
 
 /* The decision on a timeout request without a response. The response poll
@@ -167,9 +167,9 @@ static int kaCb(void *data)
 
 /* Keepalive with the timeout that was requested. The parent's parentInfo
  * decides the method when the period comes. */
-static void kaStart(u8 reqEnum)
+static void kaStart(uint8_t reqEnum)
 {
-	u32 ms = kaPeriodMs(reqEnum);
+	uint32_t ms = kaPeriodMs(reqEnum);
 
 	if (ms == 0) {
 		ms = 1;
@@ -183,13 +183,13 @@ static void kaStart(u8 reqEnum)
 
 /* Timeout request to the parent (nwk-join.md 9.2). Keepalive requests are
  * the only ones whose failure counts. */
-static void edTimeoutReqSend(u8 reqEnum, u8 cfg, bool keepalive)
+static void edTimeoutReqSend(uint8_t reqEnum, uint8_t cfg, bool keepalive)
 {
 	nwkCmd_t cmd;
 	nwk_frame_t f;
-	tl_zb_normal_neighbor_entry_t *p = nwk_parentGet();
-	u16 parent = parentShort();
-	u8 ext[EXT_ADDR_LEN];
+	zb_normal_neighbor_entry_t *p = nwk_parentGet();
+	uint16_t parent = parentShort();
+	uint8_t ext[EXT_ADDR_LEN];
 
 	if (p == NULL || parent == ZBI_ADDR_NONE) {
 		return;
@@ -208,9 +208,9 @@ static void edTimeoutReqSend(u8 reqEnum, u8 cfg, bool keepalive)
 	nwk_frameTransmit(&f, parent);
 }
 
-void nwkEndDevTimeoutReqSend(reqTimeoutEnum_t reqTimeoutEnum, u8 endDevCfg)
+void nwkEndDevTimeoutReqSend(reqTimeoutEnum_t reqTimeoutEnum, uint8_t endDevCfg)
 {
-	edTimeoutReqSend((u8)reqTimeoutEnum, endDevCfg, FALSE);
+	edTimeoutReqSend((uint8_t)reqTimeoutEnum, endDevCfg, FALSE);
 }
 
 void keepaliveMsgSendStop(void)
@@ -222,7 +222,7 @@ void keepaliveMsgSendStop(void)
 }
 
 /* Result of a timeout request's MCPS confirm. */
-static void edTimeoutReqResult(u8 status)
+static void edTimeoutReqResult(uint8_t status)
 {
 	if (status == MAC_STA_NO_ACK) {
 		rspWait = FALSE;
@@ -241,8 +241,8 @@ static void edTimeoutReqResult(u8 status)
  * that was requested. */
 void nwk_edTimeoutRspCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	u8 status = cmd->endDevTimeoutRsp.status;
-	u8 info = cmd->endDevTimeoutRsp.parentInfo;
+	uint8_t status = cmd->endDevTimeoutRsp.status;
+	uint8_t info = cmd->endDevTimeoutRsp.parentInfo;
 
 	if (rx->macSrc != parentShort()) {
 		zb_buf_free(rx->buf);
@@ -268,7 +268,7 @@ void nwk_edTimeoutRspCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 
 static int autoCb(void *data)
 {
-	u32 ival = AUTO_QUICK_DATA_POLL_INTERVAL;
+	uint32_t ival = AUTO_QUICK_DATA_POLL_INTERVAL;
 
 	(void)data;
 	if (autoLeft == 0 || !g_zbNwkCtx.joined) {
@@ -302,7 +302,7 @@ void nwk_autoPollStart(void)
 
 /* ---- NLME-SYNC (nwk-join.md 9.3) --------------------------------------- */
 
-void tl_zbNwkNlmeSyncRequestHandler(void *arg)
+void zb_NwkNlmeSyncRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_sync_req_t req;
@@ -318,17 +318,17 @@ void tl_zbNwkNlmeSyncRequestHandler(void *arg)
 		return;
 	}
 	memcpy(buf->buf, &cnf, sizeof cnf);
-	TL_SCHEDULE_TASK(zdo_nlmeSyncCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeSyncCnf, buf);
 }
 
 /* ---- poll confirms (nwk-frames.md 5.3) --------------------------------- */
 
-void tl_zbMacMlmePollConfirmHandler(void *arg)
+void zb_MacMlmePollConfirmHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	mac_mlme_poll_conf_t c;
 	nlme_sync_cnf_t cnf;
-	u8 purpose = buf->hdr.handle;
+	uint8_t purpose = buf->hdr.handle;
 
 	memcpy(&c, buf->buf, sizeof c);
 	switch (purpose) {
@@ -338,7 +338,7 @@ void tl_zbMacMlmePollConfirmHandler(void *arg)
 		}
 		cnf.status = c.status;
 		memcpy(buf->buf, &cnf, sizeof cnf);
-		TL_SCHEDULE_TASK(zdo_nlmeSyncCnf, buf);
+		ZB_SCHEDULE_TASK(zdo_nlmeSyncCnf, buf);
 		return;
 	case EDPOLL_KEEPALIVE:
 		if (c.status == MAC_STA_NO_ACK && kaOn) {
@@ -359,7 +359,7 @@ void tl_zbMacMlmePollConfirmHandler(void *arg)
 
 /* ---- own timeout request and its transmission (nwk-join.md 9.2) -------- */
 
-void nwk_edTimeoutReqDone(zb_buf_t *buf, u8 status)
+void nwk_edTimeoutReqDone(zb_buf_t *buf, uint8_t status)
 {
 	edTimeoutReqResult(status);
 	zb_buf_free(buf);
@@ -367,7 +367,7 @@ void nwk_edTimeoutReqDone(zb_buf_t *buf, u8 status)
 
 #else /* !ZB_ED_ROLE */
 
-void nwk_edTimeoutReqDone(zb_buf_t *buf, u8 status)
+void nwk_edTimeoutReqDone(zb_buf_t *buf, uint8_t status)
 {
 	(void)status;
 	zb_buf_free(buf);
@@ -380,13 +380,13 @@ void nwk_edTimeoutReqDone(zb_buf_t *buf, u8 status)
 
 void nwk_edTimeoutReqCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	tl_zb_normal_neighbor_entry_t *c = nwk_childGet(rx->hdr.srcAddr);
+	zb_normal_neighbor_entry_t *c = nwk_childGet(rx->hdr.srcAddr);
 	nwkCmd_t out;
 	nwk_frame_t f;
-	u8 ext[EXT_ADDR_LEN];
-	u8 reqEnum = cmd->endDevTimeoutReq.reqTimeoutEnum;
-	u8 status = TIMEOUT_RSP_STATUS_SUCCESS;
-	u32 timeout;
+	uint8_t ext[EXT_ADDR_LEN];
+	uint8_t reqEnum = cmd->endDevTimeoutReq.reqTimeoutEnum;
+	uint8_t status = TIMEOUT_RSP_STATUS_SUCCESS;
+	uint32_t timeout;
 
 	if (c == NULL || c->relationship != NEIGHBOR_IS_CHILD ||
 	    c->deviceType != NWK_DEVICE_TYPE_ED) {
@@ -397,7 +397,7 @@ void nwk_edTimeoutReqCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 	if (reqEnum > REQTIMEOUTENUM_16384_MINUTES || cmd->endDevTimeoutReq.endDevCfg != 0) {
 		status = TIMEOUT_RSP_STATUS_INCORRECT_VALUE;
 	} else {
-		timeout = (u32)REQUESTED_TIMEOUT_VALUE_GET(reqEnum);
+		timeout = (uint32_t)REQUESTED_TIMEOUT_VALUE_GET(reqEnum);
 		c->devTimeout = timeout;
 		c->timeoutCnt = timeout;
 		c->endDevCfg = 0;

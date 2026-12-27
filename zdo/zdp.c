@@ -28,8 +28,8 @@
 typedef void (*zdp_funcCb)(void *ind);
 
 typedef struct {
-    u16 clusterId;//zdp_clusterId_e
-    u16 restricted;
+    uint16_t clusterId;//zdp_clusterId_e
+    uint16_t restricted;
     zdp_funcCb func;
 } zdp_funcList_t;
 
@@ -60,7 +60,7 @@ const zdp_funcList_t g_zdpClientFunc[] = {
     {MGMT_NWK_UPDATE_REQ_CLID,          FALSE,  zdo_mgmtNwkUpdateIndicate}
 };
 
-const u16 zdoIncluster[7] = {
+const uint16_t zdoIncluster[7] = {
     NWK_ADDR_RSP_CLID,
     IEEE_ADDR_RSP_CLID,
     NODE_DESC_RSP_CLID,
@@ -70,7 +70,7 @@ const u16 zdoIncluster[7] = {
     MATCH_DESC_RSP_CLID
 };
 
-const u16 zdoOutCluster[8] = {
+const uint16_t zdoOutCluster[8] = {
     NWK_ADDR_REQ_CLID,
     IEEE_ADDR_REQ_CLID,
     NODE_DESC_REQ_CLID,
@@ -89,8 +89,8 @@ const af_simple_descriptor_t zdoSd = {
     0,                          /* Reserved */
     7,                          /* Application input cluster count */
     8,                          /* Application output cluster count */
-    (u16 *)zdoIncluster,        /* Application input cluster list */
-    (u16 *)zdoOutCluster,       /* Application output cluster list */
+    (uint16_t *)zdoIncluster,        /* Application input cluster list */
+    (uint16_t *)zdoOutCluster,       /* Application output cluster list */
 };
 
 
@@ -116,7 +116,7 @@ _CODE_ZDO_ void zdp_serverCmdHandler(void *ind)
 #endif
 
     zdo_zdpDataInd_t zdpInd;
-    TL_SETSTRUCTCONTENT(zdpInd, 0);
+    ZB_SETSTRUCTCONTENT(zdpInd, 0);
 
     zdpInd.src_addr = p->src_short_addr;
     zdpInd.clusterId = p->cluster_id;
@@ -126,7 +126,7 @@ _CODE_ZDO_ void zdp_serverCmdHandler(void *ind)
     zdpInd.zpdu = p->asdu;
 
     zdo_zdpDataInd_t *pZdpInd = (zdo_zdpDataInd_t *)ind;
-    memcpy((u8 *)pZdpInd, (u8 *)&zdpInd, sizeof(zdo_zdpDataInd_t));
+    memcpy((uint8_t *)pZdpInd, (uint8_t *)&zdpInd, sizeof(zdo_zdpDataInd_t));
 
     zdp_cb_process(pZdpInd->seq_num, ind);
     zb_buf_free((zb_buf_t *)ind);
@@ -137,7 +137,7 @@ _CODE_ZDO_ static void zdp_clientCmdHandler(void *ind)
     aps_data_ind_t *p = (aps_data_ind_t *)ind;
     zdo_status_t sta = ZDO_NOT_SUPPORTED;
 
-    for (u32 i = 0; i < sizeof(g_zdpClientFunc)/sizeof(zdp_funcList_t); i++) {
+    for (uint32_t i = 0; i < sizeof(g_zdpClientFunc)/sizeof(zdp_funcList_t); i++) {
         if ((g_zdpClientFunc[i].clusterId == p->cluster_id) && g_zdpClientFunc[i].func) {
             /* Check configuration mode. */
             if ((g_zdpClientFunc[i].restricted == TRUE) && (APS_IB().aps_zdo_restricted_mode == TRUE) &&
@@ -157,12 +157,12 @@ _CODE_ZDO_ static void zdp_clientCmdHandler(void *ind)
     }
 
     zdo_zdp_req_t zzr;
-    TL_SETSTRUCTCONTENT(zzr, 0);
+    ZB_SETSTRUCTCONTENT(zzr, 0);
 
-    TL_BUF_INITIAL_ALLOC((zb_buf_t *)ind, 2, zzr.zdu, u8 *);
-    u8 *ptr = zzr.zdu;
+    ZB_BUF_INITIAL_ALLOC((zb_buf_t *)ind, 2, zzr.zdu, uint8_t *);
+    uint8_t *ptr = zzr.zdu;
     *ptr++ = p->asdu[0];//seqNum
-    *ptr++ = (u8)sta;
+    *ptr++ = (uint8_t)sta;
 
     zzr.cluster_id = (p->cluster_id | 0x8000);
     zzr.zduLen = ptr - zzr.zdu;
@@ -196,20 +196,20 @@ _CODE_ZDO_ void zdo_complexDescIndicate(void *buf)
 {
     zb_buf_t *zbuff = buf;
     aps_data_ind_t *ad = buf;
-    u8 *payload = ad->asdu;
-    u8 seqNum = *payload++;
+    uint8_t *payload = ad->asdu;
+    uint8_t seqNum = *payload++;
 
-    u16 nwkAddrReq;
+    uint16_t nwkAddrReq;
     COPY_BUFFERTOU16(nwkAddrReq, payload);
     payload += 2;
 
     zdo_zdp_req_t zzr;
-    TL_SETSTRUCTCONTENT(zzr, 0);
+    ZB_SETSTRUCTCONTENT(zzr, 0);
 
-    u8 offset = OFFSETOF(zdo_complex_descriptor_resp_t, compDesc);
-    TL_BUF_INITIAL_ALLOC(zbuff, offset, zzr.zdu, u8 *);
+    uint8_t offset = OFFSETOF(zdo_complex_descriptor_resp_t, compDesc);
+    ZB_BUF_INITIAL_ALLOC(zbuff, offset, zzr.zdu, uint8_t *);
 
-    u8 *ptr = zzr.zdu;
+    uint8_t *ptr = zzr.zdu;
     *ptr++ = seqNum;
     *ptr++ = ZDO_NOT_SUPPORTED;
     COPY_U16TOBUFFER(ptr, nwkAddrReq);
@@ -231,20 +231,20 @@ _CODE_ZDO_ void zdo_userDescIndicate(void *buf)
 {
     zb_buf_t *zbuff = buf;
     aps_data_ind_t *ad = buf;
-    u8 *payload = ad->asdu;
-    u8 seqNum = *payload++;
+    uint8_t *payload = ad->asdu;
+    uint8_t seqNum = *payload++;
 
-    u16 nwkAddrReq;
+    uint16_t nwkAddrReq;
     COPY_BUFFERTOU16(nwkAddrReq, payload);
     payload += 2;
 
     zdo_zdp_req_t zzr;
-    TL_SETSTRUCTCONTENT(zzr, 0);
+    ZB_SETSTRUCTCONTENT(zzr, 0);
 
-    u8 offset = OFFSETOF(zdo_user_descriptor_resp_t, user_desc);
-    TL_BUF_INITIAL_ALLOC(zbuff, offset, zzr.zdu, u8 *);
+    uint8_t offset = OFFSETOF(zdo_user_descriptor_resp_t, user_desc);
+    ZB_BUF_INITIAL_ALLOC(zbuff, offset, zzr.zdu, uint8_t *);
 
-    u8 *ptr = zzr.zdu;
+    uint8_t *ptr = zzr.zdu;
     *ptr++ = seqNum;
     *ptr++ = ZDO_NOT_SUPPORTED;
     COPY_U16TOBUFFER(ptr, nwkAddrReq);

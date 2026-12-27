@@ -18,7 +18,7 @@
 #define GP_SEC_CTRL_IEEE 0xC5 /* security control of a key sent to a GPD */
 
 /* Source address octets of the nonce: SrcID twice, or the IEEE address. */
-static void gpSrcAddr8(u8 appId, gpdId_t gpdId, u8 *src8)
+static void gpSrcAddr8(uint8_t appId, gpdId_t gpdId, uint8_t *src8)
 {
 	if (appId == GP_APP_ID_SRC_ID) {
 		zbi_put32(src8, gpdId.srcId);
@@ -28,7 +28,7 @@ static void gpSrcAddr8(u8 appId, gpdId_t gpdId, u8 *src8)
 	}
 }
 
-static void gpNonceBuild(u8 *nonce, const u8 *src8, const u8 *ctr4, u8 ctrl)
+static void gpNonceBuild(uint8_t *nonce, const uint8_t *src8, const uint8_t *ctr4, uint8_t ctrl)
 {
 	memcpy(nonce, src8, 8);
 	memcpy(nonce + 8, ctr4, 4);
@@ -36,7 +36,7 @@ static void gpNonceBuild(u8 *nonce, const u8 *src8, const u8 *ctr4, u8 ctrl)
 }
 
 /* The low four octets of the GPD identifier: SrcID, or of the IEEE address. */
-static void gpLow4(u8 appId, gpdId_t gpdId, u8 *out)
+static void gpLow4(uint8_t appId, gpdId_t gpdId, uint8_t *out)
 {
 	if (appId == GP_APP_ID_SRC_ID) {
 		zbi_put32(out, gpdId.srcId);
@@ -45,17 +45,17 @@ static void gpLow4(u8 appId, gpdId_t gpdId, u8 *out)
 	}
 }
 
-static u8 gpFcOctet(gp_nwkHdrFrameCtrl_t fc)
+static uint8_t gpFcOctet(gp_nwkHdrFrameCtrl_t fc)
 {
-	u8 v;
+	uint8_t v;
 
 	memcpy(&v, &fc, sizeof v);
 	return v;
 }
 
-static u8 gpExtOctet(gp_extNwkFrameCtrl_t ext)
+static uint8_t gpExtOctet(gp_extNwkFrameCtrl_t ext)
 {
-	u8 v;
+	uint8_t v;
 
 	memcpy(&v, &ext, sizeof v);
 	return v;
@@ -63,18 +63,18 @@ static u8 gpExtOctet(gp_extNwkFrameCtrl_t ext)
 
 /* Verifies and, for level 3, decrypts a received GPDF. mic is the MIC of the
  * frame as received. On failure the payload is left as received. */
-u8 gpCcmStar(u8 appId, gpdId_t gpdId, u8 gpdfSecKey, u8 gpdfSecLevel, u8 endpoint,
-	     u32 secFrameCounter, u8 gpdAsduLen, u8 *gpdAsdu, bool autoComm, bool rxAfterTx,
-	     u32 mic, u8 *pKey)
+uint8_t gpCcmStar(uint8_t appId, gpdId_t gpdId, uint8_t gpdfSecKey, uint8_t gpdfSecLevel, uint8_t endpoint,
+	     uint32_t secFrameCounter, uint8_t gpdAsduLen, uint8_t *gpdAsdu, bool autoComm, bool rxAfterTx,
+	     uint32_t mic, uint8_t *pKey)
 {
 	gp_nwkHdrFrameCtrl_t fc;
 	gp_extNwkFrameCtrl_t ext;
-	u8 hdr[GP_HDR_MAX];
-	u8 hl = 0;
-	u8 nonce[GP_NONCE_LEN];
-	u8 src8[8];
-	u8 ctr[4];
-	u8 micBuf[GP_SEC_MIC_LEN];
+	uint8_t hdr[GP_HDR_MAX];
+	uint8_t hl = 0;
+	uint8_t nonce[GP_NONCE_LEN];
+	uint8_t src8[8];
+	uint8_t ctr[4];
+	uint8_t micBuf[GP_SEC_MIC_LEN];
 
 	if (gpdfSecLevel == GP_SEC_LEVEL_NO_SECURITY) {
 		return SUCCESS;
@@ -110,8 +110,8 @@ u8 gpCcmStar(u8 appId, gpdId_t gpdId, u8 gpdfSecKey, u8 gpdfSecLevel, u8 endpoin
 	if (gpdfSecLevel == GP_SEC_LEVEL_4BFC_4BMIC) {
 		/* Authentication only: the payload belongs to the authenticated
 		 * octets and there is no message. The MIC is sent encrypted. */
-		u8 a[GP_HDR_MAX + GP_L2_ASDU_MAX];
-		u8 none = 0;
+		uint8_t a[GP_HDR_MAX + GP_L2_ASDU_MAX];
+		uint8_t none = 0;
 
 		if (gpdAsduLen > GP_L2_ASDU_MAX) {
 			return FAILURE;
@@ -120,7 +120,7 @@ u8 gpCcmStar(u8 appId, gpdId_t gpdId, u8 gpdfSecKey, u8 gpdfSecLevel, u8 endpoin
 		memcpy(a + hl, gpdAsdu, gpdAsduLen);
 		aes_ccmDecTran(GP_SEC_MIC_LEN, pKey, nonce, &none, 0, NULL, 0, micBuf);
 		return (aes_ccmDecAuthTran(GP_SEC_MIC_LEN, pKey, nonce, &none, 0, a,
-					   (u8)(hl + gpdAsduLen), micBuf) == 0)
+					   (uint8_t)(hl + gpdAsduLen), micBuf) == 0)
 			       ? SUCCESS
 			       : FAILURE;
 	}
@@ -140,13 +140,13 @@ u8 gpCcmStar(u8 appId, gpdId_t gpdId, u8 gpdfSecKey, u8 gpdfSecLevel, u8 endpoin
 /* Protects a GPD key (16 octets) with the Trust Center link key, in place.
  * enOrDecrypt TRUE: the key goes to the GPD and mic is output; FALSE: the key
  * comes from the GPD, mic is its input and is verified (gp.md 8). */
-u8 gpdKeyWithTCLK(u8 appId, gpdId_t gpdId, u8 dataLen, u8 *pData, u32 frameCounter, u8 *mic,
-		  u8 *pKey, bool enOrDecrypt)
+uint8_t gpdKeyWithTCLK(uint8_t appId, gpdId_t gpdId, uint8_t dataLen, uint8_t *pData, uint32_t frameCounter, uint8_t *mic,
+		  uint8_t *pKey, bool enOrDecrypt)
 {
-	u8 aStr[4];
-	u8 nonce[GP_NONCE_LEN];
-	u8 src8[8];
-	u8 ctr[4];
+	uint8_t aStr[4];
+	uint8_t nonce[GP_NONCE_LEN];
+	uint8_t src8[8];
+	uint8_t ctr[4];
 
 	if ((appId != GP_APP_ID_SRC_ID && appId != GP_APP_ID_GPD) || pData == NULL || mic == NULL) {
 		return FAILURE;

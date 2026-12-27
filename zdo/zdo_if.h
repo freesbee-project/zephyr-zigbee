@@ -5,7 +5,7 @@
 
 #include "zbi.h"
 
-/* NLME confirms and indications. NWK posts them with TL_SCHEDULE_TASK; arg is
+/* NLME confirms and indications. NWK posts them with ZB_SCHEDULE_TASK; arg is
  * a zb_buf_t with the SDK structure at its start, owned by ZDO from then on. */
 void zdo_nlmeDiscoveryCnf(void *buf); /* nlme_nwkDisc_cnf_t */
 void zdo_nlmeJoinCnf(void *buf);      /* nlme_join_cnf_t */
@@ -39,6 +39,6 @@ void zdo_parentAnnounceSend(void);
 void zdo_ssAuthDone(void);                               /* the network key was accepted */
 void zdo_ssRejoinNeeded(void);                           /* TC rejoin instead of a key switch */
 void zdo_ssLeaveSelf(void);                              /* Remove-Device for this device */
-void zdo_ssDeviceLeft(const u8 *extAddr, u16 shortAddr); /* TC: child of a router left */
+void zdo_ssDeviceLeft(const uint8_t *extAddr, uint16_t shortAddr); /* TC: child of a router left */
 
 #endif /* ZDO_IF_H */

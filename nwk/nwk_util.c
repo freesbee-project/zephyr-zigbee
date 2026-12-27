@@ -6,7 +6,7 @@
 
 /* Here and not beside the table: a call costs less than reading the unaligned
  * pointer at every step of a walk. */
-tl_zb_normal_neighbor_entry_t *nwk_nbNext(const tl_zb_normal_neighbor_entry_t *e)
+zb_normal_neighbor_entry_t *nwk_nbNext(const zb_normal_neighbor_entry_t *e)
 {
 	return e ? e->activeNext : g_zb_neighborTbl.activeHead;
 }
@@ -18,14 +18,14 @@ void nwk_timerStop(ev_timer_event_t *t)
 	}
 }
 
-void nwk_timerStart(ev_timer_event_t *t, ev_timer_callback_t cb, u32 ms)
+void nwk_timerStart(ev_timer_event_t *t, ev_timer_callback_t cb, uint32_t ms)
 {
 	nwk_timerStop(t);
 	t->cb = cb;
 	ev_on_timer(t, ms);
 }
 
-bool nwk_macScan(zb_buf_t *buf, u32 channels, u8 type, u8 duration)
+bool nwk_macScan(zb_buf_t *buf, uint32_t channels, uint8_t type, uint8_t duration)
 {
 	zb_mac_mlme_scan_req_t req;
 
@@ -34,34 +34,34 @@ bool nwk_macScan(zb_buf_t *buf, u32 channels, u8 type, u8 duration)
 	req.scanType = type;
 	req.scanDuration = duration;
 	memcpy(buf->buf, &req, sizeof(req));
-	return tl_zbMacScanRequest(buf) == ZB_RET_OK;
+	return zb_MacScanRequest(buf) == ZB_RET_OK;
 }
 
-u16 nwk_nbShort(const tl_zb_normal_neighbor_entry_t *e)
+uint16_t nwk_nbShort(const zb_normal_neighbor_entry_t *e)
 {
-	return tl_zbshortAddrByIdx(e->addrmapIdx);
+	return zb_shortAddrByIdx(e->addrmapIdx);
 }
 
-void nwk_nbExt(const tl_zb_normal_neighbor_entry_t *e, u8 *ext)
+void nwk_nbExt(const zb_normal_neighbor_entry_t *e, uint8_t *ext)
 {
-	tl_zbExtAddrByIdx(e->addrmapIdx, ext);
+	zb_ExtAddrByIdx(e->addrmapIdx, ext);
 }
 
-tl_zb_normal_neighbor_entry_t *nwk_edChildGet(u16 shortAddr)
+zb_normal_neighbor_entry_t *nwk_edChildGet(uint16_t shortAddr)
 {
-	tl_zb_normal_neighbor_entry_t *c = nwk_childGet(shortAddr);
+	zb_normal_neighbor_entry_t *c = nwk_childGet(shortAddr);
 
 	return (c != NULL && c->deviceType == NWK_DEVICE_TYPE_ED) ? c : NULL;
 }
 
-void nwk_cmdClear(nwkCmd_t *cmd, u8 cmdId)
+void nwk_cmdClear(nwkCmd_t *cmd, uint8_t cmdId)
 {
 	memset(cmd, 0, sizeof(*cmd));
 	cmd->cmdId = cmdId;
 }
 
-bool nwk_cmdNew(nwk_frame_t *f, u16 dst, u8 radius, const u8 *dstIeee, const nwkCmd_t *cmd,
-		u8 handle)
+bool nwk_cmdNew(nwk_frame_t *f, uint16_t dst, uint8_t radius, const uint8_t *dstIeee, const nwkCmd_t *cmd,
+		uint8_t handle)
 {
 	nwk_hdr_t h;
 
@@ -69,7 +69,7 @@ bool nwk_cmdNew(nwk_frame_t *f, u16 dst, u8 radius, const u8 *dstIeee, const nwk
 	return nwk_cmdFrame(f, &h, cmd, handle);
 }
 
-bool nwk_statusFrame(nwk_frame_t *f, nwk_hdr_t *h, u8 code, u16 addr)
+bool nwk_statusFrame(nwk_frame_t *f, nwk_hdr_t *h, uint8_t code, uint16_t addr)
 {
 	nwkCmd_t cmd;
 
@@ -81,8 +81,8 @@ bool nwk_statusFrame(nwk_frame_t *f, nwk_hdr_t *h, u8 code, u16 addr)
 
 bool nwk_keyUsable(void)
 {
-	const u8 *key;
-	u8 i;
+	const uint8_t *key;
+	uint8_t i;
 
 	if (ss_ib.securityLevel == 0) {
 		return FALSE;

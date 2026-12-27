@@ -67,17 +67,17 @@
 /* Binding fan-out job: request, ASDU copy, then the binding table overlay. */
 typedef struct {
 	aps_data_req_t req;
-	u8 asdu[TX_ASDU_MAX];
-	u8 n;
-	u8 next;
+	uint8_t asdu[TX_ASDU_MAX];
+	uint8_t n;
+	uint8_t next;
 } bindJob_t;
 
 /* Header octets of bind_dst_list_tbl without its list; the list follows them. */
 #define BIND_TBL_HDR (sizeof(bind_dst_list_tbl) - sizeof(((bind_dst_list_tbl *)0)->list))
 
-static void txFinish(aps_tx_cache_list_t *e, u8 status);
+static void txFinish(aps_tx_cache_list_t *e, uint8_t status);
 static void txStart(aps_tx_cache_list_t *e);
-static void txRetry(aps_tx_cache_list_t *e, u8 status);
+static void txRetry(aps_tx_cache_list_t *e, uint8_t status);
 
 #if ZB_ED_ROLE
 static ev_timer_event_t *edTimeoutEvt;
@@ -86,17 +86,17 @@ static ev_timer_event_t *edTimeoutEvt;
 /* ---- helpers ------------------------------------------------------------- */
 
 /* The packet buffer that holds p. */
-static zb_buf_t *bufOf(const u8 *p)
+static zb_buf_t *bufOf(const uint8_t *p)
 {
-	u32 off = (u32)(p - (const u8 *)&g_mPool.pool[0]);
+	uint32_t off = (uint32_t)(p - (const uint8_t *)&g_mPool.pool[0]);
 
 	return &g_mPool.pool[off / sizeof(zb_buf_t)];
 }
 
 /* An active entry with this handle, or NULL. */
-aps_tx_cache_list_t *aps_txGet(u8 handle)
+aps_tx_cache_list_t *aps_txGet(uint8_t handle)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < APS_TX_CACHE_TABLE_SIZE; i++) {
 		aps_tx_cache_list_t *e = &aps_txCache_tbl[i];
@@ -109,20 +109,20 @@ aps_tx_cache_list_t *aps_txGet(u8 handle)
 }
 
 /* AM_OK is 0 in nwk_addr_map.c. */
-static bool extToShort(const u8 *ext, u16 *nwk)
+static bool extToShort(const uint8_t *ext, uint16_t *nwk)
 {
-	u16 idx = 0;
+	uint16_t idx = 0;
 
 	/* The map keeps a broadcast value for an address that another node has
 	 * taken: it is unknown, not a destination (aps.md 4.3). */
-	return tl_zbShortAddrByExtAddr(nwk, (u8 *)ext, &idx) == 0 && ZBI_IS_UNICAST(*nwk);
+	return zb_ShortAddrByExtAddr(nwk, (uint8_t *)ext, &idx) == 0 && ZBI_IS_UNICAST(*nwk);
 }
 
-static bool shortToExt(u16 nwk, u8 *ext)
+static bool shortToExt(uint16_t nwk, uint8_t *ext)
 {
-	u16 idx = 0;
+	uint16_t idx = 0;
 
-	return tl_zbExtAddrByShortAddr(nwk, ext, &idx) == 0;
+	return zb_ExtAddrByShortAddr(nwk, ext, &idx) == 0;
 }
 
 /* Unicast destination: needs a security key and a NWK acknowledgement. */
@@ -135,7 +135,7 @@ static bool isUnicast(const aps_tx_cache_list_t *e)
 }
 
 /* NWK address of the destination; FALSE while an IEEE address is unknown. */
-static bool destShort(const aps_tx_cache_list_t *e, u16 *nwk)
+static bool destShort(const aps_tx_cache_list_t *e, uint16_t *nwk)
 {
 	if (e->dstAddrMode == APS_SHORT_DSTADDR_WITHEP) {
 		*nwk = e->dstAddr.addr_short;
@@ -148,8 +148,8 @@ static bool destShort(const aps_tx_cache_list_t *e, u16 *nwk)
 }
 
 /* The fields every request has. */
-static void nwkReqInit(nlde_data_req_t *req, u8 *apdu, u8 len, u16 dst, u8 mode, u8 radius,
-		       u8 handle)
+static void nwkReqInit(nlde_data_req_t *req, uint8_t *apdu, uint8_t len, uint16_t dst, uint8_t mode, uint8_t radius,
+		       uint8_t handle)
 {
 	memset(req, 0, sizeof *req);
 	req->dstAddr = dst;
@@ -166,20 +166,20 @@ static void nwkReqInit(nlde_data_req_t *req, u8 *apdu, u8 len, u16 dst, u8 mode,
 static void nwkPost(zb_buf_t *buf, const nlde_data_req_t *req)
 {
 	nlde_data_cnf_t cnf;
-	u8 handle = req->ndsuHandle;
+	uint8_t handle = req->ndsuHandle;
 
 	memcpy(buf->buf, req, sizeof *req);
-	if (tl_zbNwkNldeDataRequest(buf) != ZB_RET_OK) {
+	if (zb_NwkNldeDataRequest(buf) != ZB_RET_OK) {
 		memset(&cnf, 0, sizeof cnf);
 		cnf.status = NWK_STATUS_INVALID_REQUEST;
 		cnf.nsduHandle = handle;
 		memcpy(buf->buf, &cnf, sizeof cnf);
-		tl_zbTaskPost(aps_nwk_data_confirm_cb, buf);
+		zb_TaskPost(aps_nwk_data_confirm_cb, buf);
 	}
 }
 
-void aps_nwkSend(zb_buf_t *buf, u8 *apdu, u8 len, u16 dst, u8 dstMode, u8 radius, bool nwkSecure,
-		 bool discoverRoute, bool skipRouting, u8 handle)
+void aps_nwkSend(zb_buf_t *buf, uint8_t *apdu, uint8_t len, uint16_t dst, uint8_t dstMode, uint8_t radius, bool nwkSecure,
+		 bool discoverRoute, bool skipRouting, uint8_t handle)
 {
 	nlde_data_req_t req;
 
@@ -208,16 +208,16 @@ static int edTimeoutCb(void *arg)
 
 /* aps.md 5: the Device_annce confirm, whatever its status, starts the End
  * Device Timeout Request on an end device of stack revision above 20. */
-static void devAnnounceConfirmed(u8 status)
+static void devAnnounceConfirmed(uint8_t status)
 {
 	addrExt_t own;
-	u16 cur = 0;
-	u16 ref = 0;
+	uint16_t cur = 0;
+	uint16_t ref = 0;
 
 	memcpy(own, NIB_IEEE_ADDRESS(), sizeof(addrExt_t));
-	if (status == APS_STATUS_SUCCESS && tl_zbShortAddrByExtAddr(&cur, own, &ref) == 0 &&
+	if (status == APS_STATUS_SUCCESS && zb_ShortAddrByExtAddr(&cur, own, &ref) == 0 &&
 	    cur != NIB_NETWORK_ADDRESS()) {
-		(void)tl_zbNwkAddrMapAdd(NIB_NETWORK_ADDRESS(), own, &ref);
+		(void)zb_NwkAddrMapAdd(NIB_NETWORK_ADDRESS(), own, &ref);
 		zb_info_save(NULL);
 	}
 #if ZB_ED_ROLE
@@ -229,9 +229,9 @@ static void devAnnounceConfirmed(u8 status)
 #endif
 }
 
-void aps_confirm(const apsdeDataConf_t *cnf, u8 status)
+void aps_confirm(const apsdeDataConf_t *cnf, uint8_t status)
 {
-	u8 handle = cnf->handle;
+	uint8_t handle = cnf->handle;
 
 	if (handle < APS_CMD_HANDLE_TRANSPORT_KEY) {
 		apsdeDataConf_t *c = (apsdeDataConf_t *)ev_buf_allocate(sizeof(apsdeDataConf_t));
@@ -241,7 +241,7 @@ void aps_confirm(const apsdeDataConf_t *cnf, u8 status)
 		}
 		*c = *cnf;
 		c->status = status;
-		tl_zbTaskPost(af_dataCnfHandler, c);
+		zb_TaskPost(af_dataCnfHandler, c);
 		return;
 	}
 	switch (handle) {
@@ -266,7 +266,7 @@ void aps_confirm(const apsdeDataConf_t *cnf, u8 status)
 /* ---- transmission cache ---------------------------------------------------- */
 
 /* Releases the entry and its buffer, then confirms. */
-static void txFinish(aps_tx_cache_list_t *e, u8 status)
+static void txFinish(aps_tx_cache_list_t *e, uint8_t status)
 {
 	apsdeDataConf_t cnf;
 
@@ -286,16 +286,16 @@ static void txFinish(aps_tx_cache_list_t *e, u8 status)
 
 /* Copies the APDU into a new buffer, secures the copy if asked, and hands it
  * to NWK. Returns APS_STATUS_SUCCESS when handed over, else the reason. */
-static u8 txSend(aps_tx_cache_list_t *e)
+static uint8_t txSend(aps_tx_cache_list_t *e)
 {
-	u8 plen = e->payload[-1];
-	u8 flags = e->resv[1];
+	uint8_t plen = e->payload[-1];
+	uint8_t flags = e->resv[1];
 	aps_hdr_t h;
 	zb_buf_t *nb;
-	u8 *apdu;
-	u8 hdrLen, body, aux = 0, keyId, nonce, S;
-	u16 total, dst = 0;
-	u8 mode = ZB_ADDR_16BIT_DEV_OR_BROADCAST;
+	uint8_t *apdu;
+	uint8_t hdrLen, body, aux = 0, keyId, nonce, S;
+	uint16_t total, dst = 0;
+	uint8_t mode = ZB_ADDR_16BIT_DEV_OR_BROADCAST;
 	addrExt_t ext;
 	bool secure, interPan;
 
@@ -303,7 +303,7 @@ static u8 txSend(aps_tx_cache_list_t *e)
 		return APS_STATUS_INVALID_PARAMETER;
 	}
 	hdrLen = h.hdrLen;
-	body = (u8)(plen - hdrLen);
+	body = (uint8_t)(plen - hdrLen);
 	if (body > TX_ASDU_MAX) {
 		return APS_STATUS_INVALID_PARAMETER;
 	}
@@ -336,19 +336,19 @@ static u8 txSend(aps_tx_cache_list_t *e)
 	if (nb == NULL) {
 		return APS_STATUS_INTERNAL_BUF_FULL;
 	}
-	S = (u8)(TX_ASDU_OFS - hdrLen - aux);
+	S = (uint8_t)(TX_ASDU_OFS - hdrLen - aux);
 	apdu = nb->buf + S;
 	memcpy(apdu, e->payload, hdrLen);
 	memcpy(nb->buf + TX_ASDU_OFS, e->payload + hdrLen, body);
 
-	total = (u16)(hdrLen + body);
+	total = (uint16_t)(hdrLen + body);
 	if (secure) {
 		apdu[0] |= APS_FC_SECURITY;
 		if (!ss_apsSecure(apdu, hdrLen, body, ext, keyId, nonce)) {
 			zb_buf_free(nb);
 			return APS_STATUS_SECURITY_FAIL;
 		}
-		total = (u16)(hdrLen + aux + body + SS_MIC_LEN);
+		total = (uint16_t)(hdrLen + aux + body + SS_MIC_LEN);
 	}
 
 	{
@@ -357,7 +357,7 @@ static u8 txSend(aps_tx_cache_list_t *e)
 		if (interPan) {
 			bool byExt = e->dstAddrMode == APS_LONG_DSTADDR_WITHEP;
 
-			nwkReqInit(&req, apdu, (u8)total, 0,
+			nwkReqInit(&req, apdu, (uint8_t)total, 0,
 				   byExt ? ZB_ADDR_64BIT_DEV : ZB_ADDR_16BIT_DEV_OR_BROADCAST,
 				   e->blockNum, e->handler);
 			if (byExt) {
@@ -367,12 +367,12 @@ static u8 txSend(aps_tx_cache_list_t *e)
 			nwk_interPanDataReq(nb, 0xffff);
 			return APS_STATUS_SUCCESS;
 		}
-		nwkReqInit(&req, apdu, (u8)total, dst, mode, e->blockNum, e->handler);
+		nwkReqInit(&req, apdu, (uint8_t)total, dst, mode, e->blockNum, e->handler);
 		req.securityEnable = (flags & TXF_NWK_SECURE) != 0;
 		req.discoverRoute = (g_zbNwkCtx.discoverRoute != 0) && !(flags & TXF_NO_DISC_ROUTE);
 		req.unicastSkipRouting = (flags & TXF_SKIP_ROUTING) != 0;
 		if (e->resv[0]) {
-			const u8 *alias = bufOf(e->payload)->buf;
+			const uint8_t *alias = bufOf(e->payload)->buf;
 
 			req.useAlias = TRUE;
 			req.aliasSrcAddr = zbi_get16(alias);
@@ -389,7 +389,7 @@ static bool txAddrReqSend(aps_tx_cache_list_t *e)
 {
 	zb_buf_t *nb = zb_buf_allocate();
 	aps_hdr_t h;
-	u8 hl, *p;
+	uint8_t hl, *p;
 
 	if (nb == NULL) {
 		return FALSE;
@@ -399,14 +399,14 @@ static bool txAddrReqSend(aps_tx_cache_list_t *e)
 	h.counter = aps_get_counter_value();
 	hl = aps_hdrBuild(nb->buf + TX_CMD_OFS, &h);
 
-	e->zdpSeqnoAddrReq = (u8)ZB_RANDOM();
+	e->zdpSeqnoAddrReq = (uint8_t)ZB_RANDOM();
 	p = nb->buf + TX_CMD_OFS + hl;
 	p[0] = e->zdpSeqnoAddrReq;
 	memcpy(p + 1, e->dstAddr.addr_long, sizeof(addrExt_t));
 	p[9] = 0;  /* request type: single device */
 	p[10] = 0; /* start index */
 
-	aps_nwkSend(nb, nb->buf + TX_CMD_OFS, (u8)(hl + ZDP_ADDR_REQ_LEN), ZDP_BROADCAST_ADDR,
+	aps_nwkSend(nb, nb->buf + TX_CMD_OFS, (uint8_t)(hl + ZDP_ADDR_REQ_LEN), ZDP_BROADCAST_ADDR,
 		    ZB_ADDR_16BIT_DEV_OR_BROADCAST, 0, TRUE, TRUE, FALSE, APS_CMD_HANDLE_ACK);
 	return TRUE;
 }
@@ -414,8 +414,8 @@ static bool txAddrReqSend(aps_tx_cache_list_t *e)
 /* First transmission of an entry, or the address request for it. */
 static void txStart(aps_tx_cache_list_t *e)
 {
-	u16 nwk = 0;
-	u8 st;
+	uint16_t nwk = 0;
+	uint8_t st;
 
 	/* Only an IEEE address can be unknown; a group has no short address. */
 	if (e->dstAddrMode == APS_LONG_DSTADDR_WITHEP && !destShort(e, &nwk)) {
@@ -430,7 +430,7 @@ static void txStart(aps_tx_cache_list_t *e)
 		{
 			int t = (APS_ACK_EXPIRY + 1) * APS_MAX_FRAME_RETRIES;
 
-			e->apsAddrWaitTimeout = (s8)(t > 127 ? 127 : t);
+			e->apsAddrWaitTimeout = (int8_t)(t > 127 ? 127 : t);
 		}
 		return;
 	}
@@ -444,9 +444,9 @@ static void txStart(aps_tx_cache_list_t *e)
 
 /* A failed attempt: resend while an acknowledgement is awaited and retries are
  * left, otherwise confirm with the status (aps.md 6.2). */
-static void txRetry(aps_tx_cache_list_t *e, u8 status)
+static void txRetry(aps_tx_cache_list_t *e, uint8_t status)
 {
-	u8 st;
+	uint8_t st;
 
 	if (e->ackNeed && e->retries > 0) {
 		e->retries--;
@@ -456,13 +456,13 @@ static void txRetry(aps_tx_cache_list_t *e, u8 status)
 			return;
 		}
 		e->state = APX_TX_CACHE_STA_RETRY;
-		e->apsAckWaitTimeOut = (s8)APS_ACK_EXPIRY;
+		e->apsAckWaitTimeOut = (int8_t)APS_ACK_EXPIRY;
 		return;
 	}
 	txFinish(e, status);
 }
 
-void apsTxEventPost(aps_tx_cache_list_t *e, aps_tx_cache_evt_e evt, u8 status)
+void apsTxEventPost(aps_tx_cache_list_t *e, aps_tx_cache_evt_e evt, uint8_t status)
 {
 	if (e == NULL || !e->used) {
 		return;
@@ -483,7 +483,7 @@ void apsTxEventPost(aps_tx_cache_list_t *e, aps_tx_cache_evt_e evt, u8 status)
 	case APX_TX_CACHE_STA_WAITING_ACK:
 		if (evt == APS_TX_EVENT_WAITING_ACK) {
 			e->state = APX_TX_CACHE_STA_WAITING_ACK;
-			e->apsAckWaitTimeOut = (s8)APS_ACK_EXPIRY;
+			e->apsAckWaitTimeOut = (int8_t)APS_ACK_EXPIRY;
 		} else if (evt == APS_TX_EVENT_RETRY) {
 			txRetry(e, status);
 		}
@@ -493,10 +493,10 @@ void apsTxEventPost(aps_tx_cache_list_t *e, aps_tx_cache_evt_e evt, u8 status)
 	}
 }
 
-aps_tx_cache_list_t *apsTxDataPost(bool ackNeed, bool addrReqNeed, bool interPAN, u8 *pdu,
+aps_tx_cache_list_t *apsTxDataPost(bool ackNeed, bool addrReqNeed, bool interPAN, uint8_t *pdu,
 				   apsdeDataConf_t *pCnf)
 {
-	u8 i;
+	uint8_t i;
 	aps_tx_cache_list_t *slot = NULL;
 
 	if (aps_txGet(pCnf->handle) != NULL) {
@@ -541,14 +541,14 @@ aps_tx_cache_list_t *apsTxDataPost(bool ackNeed, bool addrReqNeed, bool interPAN
 	return slot;
 }
 
-void aps_txAckReceived(u16 src, const aps_hdr_t *h)
+void aps_txAckReceived(uint16_t src, const aps_hdr_t *h)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < APS_TX_CACHE_TABLE_SIZE; i++) {
 		aps_tx_cache_list_t *e = &aps_txCache_tbl[i];
 		aps_hdr_t eh;
-		u16 nwk = 0;
+		uint16_t nwk = 0;
 
 		if (!e->used || e->state == APX_TX_CACHE_STA_DONE ||
 		    e->state == APX_TX_CACHE_STA_TODO || e->state == APX_TX_CACHE_STA_ADDR_REQ) {
@@ -616,7 +616,7 @@ void aps_nwk_data_confirm_cb(void *p)
 /* Second tick: acknowledgement waits and address request waits (aps.md 6.5). */
 void aps_txTick(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < APS_TX_CACHE_TABLE_SIZE; i++) {
 		aps_tx_cache_list_t *e = &aps_txCache_tbl[i];
@@ -640,7 +640,7 @@ void aps_txTick(void)
 
 bool aps_txPending(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < APS_TX_CACHE_TABLE_SIZE; i++) {
 		const aps_tx_cache_list_t *e = &aps_txCache_tbl[i];
@@ -655,7 +655,7 @@ bool aps_txPending(void)
 
 void aps_txInit(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < APS_TX_CACHE_TABLE_SIZE; i++) {
 		aps_tx_cache_list_t *e = &aps_txCache_tbl[i];
@@ -669,23 +669,23 @@ void aps_txInit(void)
 
 /* NWK_addr_rsp of ZDO for a held frame (aps.md 4.3, zdp payload: sequence,
  * status, IEEE address, NWK address). TRUE when it released a frame. */
-bool aps_nwkAddrRspReceived(const u8 *zdp, u8 len)
+bool aps_nwkAddrRspReceived(const uint8_t *zdp, uint8_t len)
 {
-	u8 i;
+	uint8_t i;
 
 	if (zdp == NULL || len < ZDP_ADDR_RSP_MIN || zdp[1] != ZDP_NO_STATUS) {
 		return FALSE;
 	}
 	for (i = 0; i < APS_TX_CACHE_TABLE_SIZE; i++) {
 		aps_tx_cache_list_t *e = &aps_txCache_tbl[i];
-		u16 ref = 0;
+		uint16_t ref = 0;
 
 		if (!e->used || e->state != APX_TX_CACHE_STA_ADDR_REQ ||
 		    e->dstAddrMode != APS_LONG_DSTADDR_WITHEP || e->zdpSeqnoAddrReq != zdp[0] ||
 		    memcmp(e->dstAddr.addr_long, zdp + 2, sizeof(addrExt_t)) != 0) {
 			continue;
 		}
-		(void)tl_zbNwkAddrMapAdd(zbi_get16(zdp + 10), (u8 *)zdp + 2, &ref);
+		(void)zb_NwkAddrMapAdd(zbi_get16(zdp + 10), (uint8_t *)zdp + 2, &ref);
 		apsTxEventPost(e, APS_TX_EVENT_TX_TODO, 0);
 		return TRUE;
 	}
@@ -694,17 +694,17 @@ bool aps_nwkAddrRspReceived(const u8 *zdp, u8 len)
 
 /* ---- frame headers and commands --------------------------------------------- */
 
-u8 aps_hdrBuild(u8 *p, const aps_hdr_t *h)
+uint8_t aps_hdrBuild(uint8_t *p, const aps_hdr_t *h)
 {
-	u8 *q = p;
-	u8 type = APS_FC_TYPE(h->fc);
-	u8 delivery = APS_FC_DELIVERY(h->fc);
+	uint8_t *q = p;
+	uint8_t type = APS_FC_TYPE(h->fc);
+	uint8_t delivery = APS_FC_DELIVERY(h->fc);
 	bool cmdAck = type == APS_FC_ACK && (h->fc & APS_FC_ACKFMT);
 
 	*q++ = h->fc;
 	if (type == APS_FC_CMD || cmdAck) {
 		*q++ = h->counter;
-		return (u8)(q - p);
+		return (uint8_t)(q - p);
 	}
 	if (type == APS_FC_INTERPAN) {
 		if (delivery == APS_DELIVERY_GROUP) {
@@ -712,7 +712,7 @@ u8 aps_hdrBuild(u8 *p, const aps_hdr_t *h)
 		}
 		q = zbi_put16(q, h->cluster);
 		q = zbi_put16(q, h->profile);
-		return (u8)(q - p);
+		return (uint8_t)(q - p);
 	}
 	if (type == APS_FC_DATA && delivery == APS_DELIVERY_GROUP) {
 		q = zbi_put16(q, h->group);
@@ -730,34 +730,34 @@ u8 aps_hdrBuild(u8 *p, const aps_hdr_t *h)
 			*q++ = h->ackBits;
 		}
 	}
-	return (u8)(q - p);
+	return (uint8_t)(q - p);
 }
 
 /* Writes the unsecured command frame; aux octets are left free for security. */
-static void cmdWrite(u8 *out, const aps_cmdReq_t *req, u8 aux, u8 counter)
+static void cmdWrite(uint8_t *out, const aps_cmdReq_t *req, uint8_t aux, uint8_t counter)
 {
 	out[0] = APS_FC_CMD | (req->ackRequest ? APS_FC_ACKREQ : 0) | (aux ? APS_FC_SECURITY : 0);
 	out[1] = counter;
 	memcpy(out + 2 + aux, req->cmd, req->len);
 }
 
-u8 aps_cmdFrameBuild(u8 *out, const aps_cmdReq_t *req)
+uint8_t aps_cmdFrameBuild(uint8_t *out, const aps_cmdReq_t *req)
 {
 	/* Commands carry the source address (ss.md 6.1). */
-	u8 aux = req->apsSecure ? SS_APS_AUX_LEN(req->keyId, TRUE) : 0;
+	uint8_t aux = req->apsSecure ? SS_APS_AUX_LEN(req->keyId, TRUE) : 0;
 
 	cmdWrite(out, req, aux, aps_get_counter_value());
 	if (aux == 0) {
-		return (u8)(2 + req->len);
+		return (uint8_t)(2 + req->len);
 	}
 	if (!ss_apsSecure(out, 2, req->len, req->dstExt, req->keyId, TRUE)) {
 		return 0;
 	}
-	return (u8)(2 + aux + req->len + SS_MIC_LEN);
+	return (uint8_t)(2 + aux + req->len + SS_MIC_LEN);
 }
 
 /* Sets what apsTxDataPost does not take and sends the new entry. */
-static void txLaunch(aps_tx_cache_list_t *e, u8 flags, u8 radius)
+static void txLaunch(aps_tx_cache_list_t *e, uint8_t flags, uint8_t radius)
 {
 	e->resv[1] = flags;
 	e->blockNum = radius;
@@ -765,9 +765,9 @@ static void txLaunch(aps_tx_cache_list_t *e, u8 flags, u8 radius)
 }
 
 /* Queues the APDU of len octets that lies at TX_CMD_OFS of nb. Takes nb. */
-static bool pduLaunch(zb_buf_t *nb, u8 len, u16 dstAddr, u8 handle, u8 flags, u8 radius)
+static bool pduLaunch(zb_buf_t *nb, uint8_t len, uint16_t dstAddr, uint8_t handle, uint8_t flags, uint8_t radius)
 {
-	u8 *pdu = nb->buf + TX_CMD_OFS;
+	uint8_t *pdu = nb->buf + TX_CMD_OFS;
 	aps_hdr_t h;
 	apsdeDataConf_t cnf;
 	aps_tx_cache_list_t *e;
@@ -795,7 +795,7 @@ static bool pduLaunch(zb_buf_t *nb, u8 len, u16 dstAddr, u8 handle, u8 flags, u8
 bool aps_cmdSend(const aps_cmdReq_t *req)
 {
 	zb_buf_t *nb;
-	u8 flags = 0;
+	uint8_t flags = 0;
 
 	if (req == NULL || req->cmd == NULL || req->len == 0 || req->len > TX_ASDU_MAX) {
 		return FALSE;
@@ -815,10 +815,10 @@ bool aps_cmdSend(const aps_cmdReq_t *req)
 	if (req->noRouteDiscovery) {
 		flags |= TXF_NO_DISC_ROUTE;
 	}
-	return pduLaunch(nb, (u8)(2 + req->len), req->dstAddr, req->handle, flags, req->radius);
+	return pduLaunch(nb, (uint8_t)(2 + req->len), req->dstAddr, req->handle, flags, req->radius);
 }
 
-bool aps_relaySend(u16 dstAddr, const u8 *apdu, u8 len, u8 handle)
+bool aps_relaySend(uint16_t dstAddr, const uint8_t *apdu, uint8_t len, uint8_t handle)
 {
 	aps_hdr_t h;
 	zb_buf_t *nb;
@@ -851,7 +851,7 @@ void aps_cnfFill(apsdeDataConf_t *cnf, const aps_data_req_t *req)
 	cnf->clusterId = req->cluster_id;
 }
 
-void aps_reqConfirm(const aps_data_req_t *req, u8 status)
+void aps_reqConfirm(const aps_data_req_t *req, uint8_t status)
 {
 	apsdeDataConf_t cnf;
 
@@ -862,14 +862,14 @@ void aps_reqConfirm(const aps_data_req_t *req, u8 status)
 /* One frame of a request, to its destination with its handle and counter. The
  * ASDU is copied; the caller keeps its own. Returns APS_STATUS_SUCCESS when the
  * entry is queued, TXQ_NOBUF when no buffer was available, else the status. */
-static u8 txQueue(const aps_data_req_t *req, const u8 *asdu, u8 len)
+static uint8_t txQueue(const aps_data_req_t *req, const uint8_t *asdu, uint8_t len)
 {
 	zb_buf_t *nb;
 	aps_hdr_t h;
-	u8 mode = req->dst_addr_mode;
-	u8 delivery = APS_DELIVERY_UNICAST;
-	u8 hl, flags = 0;
-	u8 *pdu;
+	uint8_t mode = req->dst_addr_mode;
+	uint8_t delivery = APS_DELIVERY_UNICAST;
+	uint8_t hl, flags = 0;
+	uint8_t *pdu;
 	bool ackNeed = FALSE, unicast;
 	apsdeDataConf_t cnf;
 	aps_tx_cache_list_t *e;
@@ -897,7 +897,7 @@ static u8 txQueue(const aps_data_req_t *req, const u8 *asdu, u8 len)
 		delivery = APS_DELIVERY_BROADCAST;
 	}
 	unicast = delivery == APS_DELIVERY_UNICAST;
-	h.fc = (u8)(APS_FC_DATA | (delivery << 2));
+	h.fc = (uint8_t)(APS_FC_DATA | (delivery << 2));
 	/* The acknowledgement of an aliased frame would go to the alias. */
 	if (unicast && !req->useAlias && (req->tx_options & APS_TX_OPT_ACK_TX)) {
 		h.fc |= APS_FC_ACKREQ;
@@ -928,7 +928,7 @@ static u8 txQueue(const aps_data_req_t *req, const u8 *asdu, u8 len)
 	if (len) {
 		memcpy(pdu + hl, asdu, len);
 	}
-	pdu[-1] = (u8)(hl + len);
+	pdu[-1] = (uint8_t)(hl + len);
 
 	aps_cnfFill(&cnf, req);
 	e = apsTxDataPost(ackNeed, mode == APS_LONG_DSTADDR_WITHEP, FALSE, pdu, &cnf);
@@ -945,7 +945,7 @@ static u8 txQueue(const aps_data_req_t *req, const u8 *asdu, u8 len)
 	return APS_STATUS_SUCCESS;
 }
 
-bool aps_dstIsSelf(u8 dstMode, const aps_address_t *addr)
+bool aps_dstIsSelf(uint8_t dstMode, const aps_address_t *addr)
 {
 	if (!g_zbNwkCtx.joined) {
 		return FALSE;
@@ -957,9 +957,9 @@ bool aps_dstIsSelf(u8 dstMode, const aps_address_t *addr)
 	       memcmp(addr->dst_ext_addr, NIB_IEEE_ADDRESS(), sizeof(addrExt_t)) == 0;
 }
 
-void aps_selfInd(aps_data_ind_t *ind, const aps_data_req_t *req, u8 dstEp, u8 counter, u16 len)
+void aps_selfInd(aps_data_ind_t *ind, const aps_data_req_t *req, uint8_t dstEp, uint8_t counter, uint16_t len)
 {
-	u16 own = NIB_NETWORK_ADDRESS();
+	uint16_t own = NIB_NETWORK_ADDRESS();
 
 	memset(ind, 0, sizeof *ind);
 	ind->dst_addr_mode = APS_SHORT_DSTADDR_WITHEP;
@@ -987,9 +987,9 @@ void aps_selfInd(aps_data_ind_t *ind, const aps_data_req_t *req, u8 dstEp, u8 co
 static void selfDeliver(zb_buf_t *buf, const aps_data_req_t *req)
 {
 	aps_data_ind_t ind;
-	u8 *asdu = buf->buf + TX_ASDU_OFS;
+	uint8_t *asdu = buf->buf + TX_ASDU_OFS;
 
-	if (TX_ASDU_OFS + (u16)req->asdu_length > ZB_BUF_SIZE) {
+	if (TX_ASDU_OFS + (uint16_t)req->asdu_length > ZB_BUF_SIZE) {
 		aps_reqConfirm(req, APS_STATUS_INVALID_PARAMETER);
 		zb_buf_free(buf);
 		return;
@@ -999,30 +999,30 @@ static void selfDeliver(zb_buf_t *buf, const aps_data_req_t *req)
 	ind.asdu = asdu;
 	memcpy(buf->buf, &ind, sizeof ind);
 	aps_reqConfirm(req, APS_STATUS_SUCCESS);
-	(void)tl_zbTaskPost(af_aps_data_entry, buf); /* consumes buf in any case */
+	(void)zb_TaskPost(af_aps_data_entry, buf); /* consumes buf in any case */
 }
 
 /* A frame to the device itself (aps.md 4.3, binding): no frame, a local
  * indication to the registered endpoint, no confirm. */
-static void deliverLocal(const aps_data_req_t *req, const u8 *asdu, u8 dstEp, u8 counter)
+static void deliverLocal(const aps_data_req_t *req, const uint8_t *asdu, uint8_t dstEp, uint8_t counter)
 {
 	aps_data_ind_t ind;
-	u8 *d;
+	uint8_t *d;
 
 	aps_selfInd(&ind, req, dstEp, counter, req->asdu_length);
 	d = aps_evInd(&ind, asdu, req->asdu_length);
 	if (d != NULL) {
-		tl_zbTaskPost(af_aps_data_entry, d);
+		zb_TaskPost(af_aps_data_entry, d);
 	}
 }
 
 /* One destination of a binding job. Returns 0 when it is done, or
  * TXQ_NOBUF when it must wait (final FALSE). */
-static u8 bindDest(bindJob_t *job, const bind_dst_list *d, bool final)
+static uint8_t bindDest(bindJob_t *job, const bind_dst_list *d, bool final)
 {
 	aps_data_req_t r = job->req;
 	bool first = job->next == 0;
-	u8 st;
+	uint8_t st;
 
 	/* The list has the modes of a request, group or IEEE address, not the
 	 * APS_BIND_DST_ADDR_* of the old table format. */
@@ -1063,7 +1063,7 @@ static u8 bindDest(bindJob_t *job, const bind_dst_list *d, bool final)
 
 static bind_dst_list *bindItems(bindJob_t *job)
 {
-	bind_dst_list_tbl *tbl = (bind_dst_list_tbl *)((u8 *)job + sizeof(bindJob_t));
+	bind_dst_list_tbl *tbl = (bind_dst_list_tbl *)((uint8_t *)job + sizeof(bindJob_t));
 
 	return tbl->list;
 }
@@ -1076,7 +1076,7 @@ static int bindRun(void *arg)
 	bind_dst_list *items = bindItems(job);
 
 	while (job->next < job->n) {
-		u8 st = bindDest(job, &items[job->next], FALSE);
+		uint8_t st = bindDest(job, &items[job->next], FALSE);
 
 		if (st == TXQ_NOBUF) {
 			if (ev_timer_taskPost(bindRun, job, BIND_STEP_MS) != NULL) {
@@ -1089,17 +1089,17 @@ static int bindRun(void *arg)
 			return -1;
 		}
 	}
-	ev_buf_free((u8 *)job);
+	ev_buf_free((uint8_t *)job);
 	return -1;
 }
 
 static void bindingStart(const aps_data_req_t *req)
 {
-	u16 size = (u16)(sizeof(bindJob_t) + BIND_TBL_HDR +
+	uint16_t size = (uint16_t)(sizeof(bindJob_t) + BIND_TBL_HDR +
 			 APS_BINDING_TABLE_SIZE * sizeof(bind_dst_list));
 	bindJob_t *job = (bindJob_t *)ev_buf_allocate(size);
 	bind_dst_list_tbl *tbl;
-	u8 st;
+	uint8_t st;
 
 	if (job == NULL) {
 		aps_reqConfirm(req, APS_STATUS_INTERNAL_BUF_FULL);
@@ -1109,12 +1109,12 @@ static void bindingStart(const aps_data_req_t *req)
 	job->req = *req;
 	job->req.asdu = job->asdu;
 	memcpy(job->asdu, req->asdu, req->asdu_length);
-	tbl = (bind_dst_list_tbl *)((u8 *)job + sizeof(bindJob_t));
+	tbl = (bind_dst_list_tbl *)((uint8_t *)job + sizeof(bindJob_t));
 
 	st = aps_search_dst_from_bind_tbl(&job->req, tbl);
 	if (st != APS_STATUS_SUCCESS || tbl->totalCnt == 0) {
 		aps_reqConfirm(req, st != APS_STATUS_SUCCESS ? st : APS_STATUS_NO_BOUND_DEVICE);
-		ev_buf_free((u8 *)job);
+		ev_buf_free((uint8_t *)job);
 		return;
 	}
 	job->n = tbl->totalCnt > APS_BINDING_TABLE_SIZE ? APS_BINDING_TABLE_SIZE : tbl->totalCnt;
@@ -1122,11 +1122,11 @@ static void bindingStart(const aps_data_req_t *req)
 	(void)bindRun(job);
 }
 
-u8 apsDataRequest(aps_data_req_t *dataReq, u8 *asdu, u8 length)
+uint8_t apsDataRequest(aps_data_req_t *dataReq, uint8_t *asdu, uint8_t length)
 {
 	zb_buf_t *buf;
-	u8 *copy;
-	u8 h;
+	uint8_t *copy;
+	uint8_t h;
 
 	if (length > TX_ASDU_MAX) {
 		return 0x06;
@@ -1154,7 +1154,7 @@ u8 apsDataRequest(aps_data_req_t *dataReq, u8 *asdu, u8 length)
 	memcpy(buf->buf, dataReq, sizeof *dataReq);
 	memcpy(buf->buf + __builtin_offsetof(aps_data_req_t, asdu), &copy, sizeof copy);
 	buf->buf[__builtin_offsetof(aps_data_req_t, asdu_length)] = length;
-	if (tl_zbTaskPost(aps_data_request, buf) != ZB_RET_OK) {
+	if (zb_TaskPost(aps_data_request, buf) != ZB_RET_OK) {
 		return 0x39;
 	}
 	return 0;
@@ -1164,7 +1164,7 @@ void aps_data_request(void *p)
 {
 	zb_buf_t *buf = (zb_buf_t *)p;
 	aps_data_req_t req;
-	u8 st;
+	uint8_t st;
 
 	if (buf == NULL) {
 		return;

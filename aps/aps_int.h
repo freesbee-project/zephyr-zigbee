@@ -42,35 +42,35 @@
 #define APS_FRAG_PART  2
 
 typedef struct {
-	u8 fc;
-	u8 dstEp;
-	u16 group;
-	u16 cluster;
-	u16 profile;
-	u8 srcEp;
-	u8 counter;
-	u8 extFc;
-	u8 block;
-	u8 ackBits;
-	u8 hdrLen; /* up to the auxiliary header */
+	uint8_t fc;
+	uint8_t dstEp;
+	uint16_t group;
+	uint16_t cluster;
+	uint16_t profile;
+	uint8_t srcEp;
+	uint8_t counter;
+	uint8_t extFc;
+	uint8_t block;
+	uint8_t ackBits;
+	uint8_t hdrLen; /* up to the auxiliary header */
 } _attribute_aligned_(4) aps_hdr_t;
 
 /* FALSE when len is shorter than the frame control announces. */
-bool aps_hdrParse(aps_hdr_t *h, const u8 *p, u8 len);
-u8 aps_hdrBuild(u8 *p, const aps_hdr_t *h);
+bool aps_hdrParse(aps_hdr_t *h, const uint8_t *p, uint8_t len);
+uint8_t aps_hdrBuild(uint8_t *p, const aps_hdr_t *h);
 
-aps_tx_cache_list_t *aps_txGet(u8 handle); /* active entry, or NULL */
-u8 aps_handleAlloc(void);                  /* 0x00..0x3f, not in use */
+aps_tx_cache_list_t *aps_txGet(uint8_t handle); /* active entry, or NULL */
+uint8_t aps_handleAlloc(void);                  /* 0x00..0x3f, not in use */
 /* Hand an APDU in buf to NWK. apdu lies in buf with headroom. Consumes buf;
  * aps_nwk_data_confirm_cb follows with handle. */
-void aps_nwkSend(zb_buf_t *buf, u8 *apdu, u8 len, u16 dst, u8 dstMode, u8 radius, bool nwkSecure,
-		 bool discoverRoute, bool skipRouting, u8 handle);
-void aps_reqConfirm(const aps_data_req_t *req, u8 status);
-void aps_confirm(const apsdeDataConf_t *cnf, u8 status);
+void aps_nwkSend(zb_buf_t *buf, uint8_t *apdu, uint8_t len, uint16_t dst, uint8_t dstMode, uint8_t radius, bool nwkSecure,
+		 bool discoverRoute, bool skipRouting, uint8_t handle);
+void aps_reqConfirm(const aps_data_req_t *req, uint8_t status);
+void aps_confirm(const apsdeDataConf_t *cnf, uint8_t status);
 void aps_cnfFill(apsdeDataConf_t *cnf, const aps_data_req_t *req);
 
 /* Acknowledgement received (aps.md 6.5). */
-void aps_txAckReceived(u16 src, const aps_hdr_t *h);
+void aps_txAckReceived(uint16_t src, const aps_hdr_t *h);
 void aps_txTick(void);
 bool aps_txPending(void);
 void aps_txInit(void);
@@ -80,26 +80,26 @@ bool aps_dupPending(void);
 void aps_rxInit(void);
 /* Acknowledge a received data frame; bitfield and block for fragments. */
 bool aps_ackSend(const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured, bool nwkSecured,
-		 u8 block, u8 ackBits);
+		 uint8_t block, uint8_t ackBits);
 
 void aps_fragInit(void);
 /* A block; buf holds the indication and is consumed. */
 void aps_fragReceive(zb_buf_t *buf, const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured,
 		     bool nwkSecured);
 /* Acknowledgement of a block; FALSE when it is not for the running send. */
-bool aps_fragAck(u16 src, const aps_hdr_t *h);
+bool aps_fragAck(uint16_t src, const aps_hdr_t *h);
 /* NWK confirm of a block; FALSE when the handle is not a block's. */
-bool aps_fragNwkConfirm(u8 handle, u8 status);
+bool aps_fragNwkConfirm(uint8_t handle, uint8_t status);
 
 void aps_bindInit(void);
 
 /* TRUE when a joined device addresses itself, by either address. */
-bool aps_dstIsSelf(u8 dstMode, const aps_address_t *addr);
+bool aps_dstIsSelf(uint8_t dstMode, const aps_address_t *addr);
 /* The indication of a request that this device sends to itself. The caller sets
  * asdu. */
-void aps_selfInd(aps_data_ind_t *ind, const aps_data_req_t *req, u8 dstEp, u8 counter, u16 len);
+void aps_selfInd(aps_data_ind_t *ind, const aps_data_req_t *req, uint8_t dstEp, uint8_t counter, uint16_t len);
 void aps_interPanSend(zb_buf_t *buf); /* buf: aps_data_req_t */
 /* NWK confirm of an inter-PAN frame; FALSE when the handle is none. */
-bool aps_interPanConfirm(u8 handle, u8 status);
+bool aps_interPanConfirm(uint8_t handle, uint8_t status);
 
 #endif /* APS_INT_H */

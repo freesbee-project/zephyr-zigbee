@@ -11,17 +11,17 @@
 
 /* The sectors to walk for item of module: [*first, *end). A port that does not
  * tell the active sector has each of them walked. */
-static inline void zbi_nvSectors(u8 module, u8 item, u16 len, u8 *first, u8 *end)
+static inline void zbi_nvSectors(uint8_t module, uint8_t item, uint16_t len, uint8_t *first, uint8_t *end)
 {
 	itemIfno_t info;
 
 	info.opIndex = 0;
 	info.opSect = MODULE_SECTOR_NUM;
 	/* Without "single" the driver reports where the item is. */
-	(void)nv_flashReadNew(0, module, item, len, (u8 *)&info);
+	(void)nv_flashReadNew(0, module, item, len, (uint8_t *)&info);
 	if (info.opSect < MODULE_SECTOR_NUM) {
 		*first = info.opSect;
-		*end = (u8)(info.opSect + 1);
+		*end = (uint8_t)(info.opSect + 1);
 	} else {
 		*first = 0;
 		*end = MODULE_SECTOR_NUM;

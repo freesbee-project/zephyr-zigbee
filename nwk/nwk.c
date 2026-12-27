@@ -33,10 +33,10 @@ static void nwkTablesClear(void)
 {
 	nwk_joinAbort();
 	nwk_brcClear();
-	tl_zbNeighborTableInit();
-	tl_zbNwkAddrMapInit();
+	zb_NeighborTableInit();
+	zb_NwkAddrMapInit();
 #if ZB_ROUTER_ROLE
-	tl_zbNwkLinkStatusStop();
+	zb_NwkLinkStatusStop();
 	nwk_pendClear();
 	nwk_routeInit();
 	nwk_conflictClear();
@@ -61,10 +61,10 @@ static void nwkClearAll(bool cold)
 	/* nwkSecureAllFrames is TRUE by default in R22 and not part of
 	 * nwkNibDefault. Without security securityLevel is 0. */
 	g_zbNIB.secAllFrames = 1;
-	g_zbNIB.seqNum = (u8)ZB_RANDOM();
+	g_zbNIB.seqNum = (uint8_t)ZB_RANDOM();
 }
 
-void tl_zbNwkInit(u8 coldReset)
+void zb_NwkInit(uint8_t coldReset)
 {
 	nwkClearAll(coldReset != 0);
 	ZB_IEEE_ADDR_COPY(g_zbNIB.ieeeAddr, NIB_IEEE_ADDRESS());
@@ -80,12 +80,12 @@ void tl_zbNwkInit(u8 coldReset)
 	}
 }
 
-u8 is_device_factory_new(void)
+uint8_t is_device_factory_new(void)
 {
 	return g_zbNwkCtx.is_factory_new;
 }
 
-void tl_nwkDataIndRegister(nwkDataIndCb_t cb)
+void zb_nwkDataIndRegister(nwkDataIndCb_t cb)
 {
 	nwk_dataIndCb = cb;
 }
@@ -93,51 +93,51 @@ void tl_nwkDataIndRegister(nwkDataIndCb_t cb)
 /* ---- task procedure ---------------------------------------------------- */
 
 typedef struct {
-	u8 id;
+	uint8_t id;
 	void (*handler)(void *arg);
 } nwkPrim_t;
 
 static const nwkPrim_t nwkHighPrims[] = {
-	{NWK_NLDE_DATA_REQ, tl_zbNwkNldeDataRequestHandler},
-	{NWK_NLME_NWK_DISCOVERY_REQ, tl_zbNwkNlmeNwkDiscRequestHandler},
-	{NWK_NLME_JOIN_REQ, tl_zbNwkNlmeJoinRequestHandler},
-	{NWK_NLME_ED_SCAN_REQ, tl_zbNwkNlmeEDScanRequestHandler},
-	{NWK_NLME_LEAVE_REQ, tl_zbNwkNlmeLeaveRequestHandler},
-	{NWK_NLME_RESET_REQ, tl_zbNwkNlmeResetRequestHandler},
+	{NWK_NLDE_DATA_REQ, zb_NwkNldeDataRequestHandler},
+	{NWK_NLME_NWK_DISCOVERY_REQ, zb_NwkNlmeNwkDiscRequestHandler},
+	{NWK_NLME_JOIN_REQ, zb_NwkNlmeJoinRequestHandler},
+	{NWK_NLME_ED_SCAN_REQ, zb_NwkNlmeEDScanRequestHandler},
+	{NWK_NLME_LEAVE_REQ, zb_NwkNlmeLeaveRequestHandler},
+	{NWK_NLME_RESET_REQ, zb_NwkNlmeResetRequestHandler},
 #if ZB_ED_ROLE
-	{NWK_NLME_SYNC_REQ, tl_zbNwkNlmeSyncRequestHandler},
+	{NWK_NLME_SYNC_REQ, zb_NwkNlmeSyncRequestHandler},
 #endif
 #if ZB_ROUTER_ROLE
-	{NWK_NLME_NWK_FORMATION_REQ, tl_zbNwkNlmeNetworkFormationRequestHandler},
-	{NWK_NLME_PERMIT_JOINING_REQ, tl_zbNwkNlmePermitJoiningRequestHandler},
-	{NWK_NLME_START_ROUTER_REQ, tl_zbNwkNlmeStartRouterRequestHandler},
-	{NWK_NLME_DIRECT_JOIN_REQ, tl_zbNwkNlmeDirectJoinRequestHandler},
-	{NWK_NLME_ROUTE_DISCOVERY_REQ, tl_zbNwkNlmeRouteDiscRequestHandler},
+	{NWK_NLME_NWK_FORMATION_REQ, zb_NwkNlmeNetworkFormationRequestHandler},
+	{NWK_NLME_PERMIT_JOINING_REQ, zb_NwkNlmePermitJoiningRequestHandler},
+	{NWK_NLME_START_ROUTER_REQ, zb_NwkNlmeStartRouterRequestHandler},
+	{NWK_NLME_DIRECT_JOIN_REQ, zb_NwkNlmeDirectJoinRequestHandler},
+	{NWK_NLME_ROUTE_DISCOVERY_REQ, zb_NwkNlmeRouteDiscRequestHandler},
 #endif
 };
 
 static const nwkPrim_t nwkMacPrims[] = {
-	{MAC_MCPS_DATA_IND, tl_zbMacMcpsDataIndicationHandler},
-	{MAC_MCPS_DATA_CNF, tl_zbMacMcpsDataConfirmHandler},
-	{MAC_MLME_BEACON_NOTIFY_IND, tl_zbMacMlmeBeaconNotifyIndicationHandler},
-	{MAC_MLME_SCAN_CNF, tl_zbMacMlmeScanConfirmHandler},
-	{MAC_MLME_ASSOCIATE_CNF, tl_zbMacMlmeAssociateConfirmHandler},
-	{MAC_MLME_RESET_CNF, tl_zbMacMlmeResetConfirmHandler},
-	{MAC_MLME_START_CNF, tl_zbMacMlmeStartConfirmHandler},
-	{MAC_MLME_SYNC_LOSS_IND, tl_zbMacMlmeSyncLossIndicationHandler},
+	{MAC_MCPS_DATA_IND, zb_MacMcpsDataIndicationHandler},
+	{MAC_MCPS_DATA_CNF, zb_MacMcpsDataConfirmHandler},
+	{MAC_MLME_BEACON_NOTIFY_IND, zb_MacMlmeBeaconNotifyIndicationHandler},
+	{MAC_MLME_SCAN_CNF, zb_MacMlmeScanConfirmHandler},
+	{MAC_MLME_ASSOCIATE_CNF, zb_MacMlmeAssociateConfirmHandler},
+	{MAC_MLME_RESET_CNF, zb_MacMlmeResetConfirmHandler},
+	{MAC_MLME_START_CNF, zb_MacMlmeStartConfirmHandler},
+	{MAC_MLME_SYNC_LOSS_IND, zb_MacMlmeSyncLossIndicationHandler},
 #if ZB_ROUTER_ROLE
-	{MAC_MLME_ASSOCIATE_IND, tl_zbMacMlmeAssociateIndicationHandler},
-	{MAC_MLME_COMM_STATUS_IND, tl_zbMacMlmeCommStatusIndicationHandler},
-	{MAC_MLME_ORPHAN_IND, tl_zbMacMlmeOrphanIndicationHandler},
-	{MAC_MLME_POLL_IND, tl_zbMacMlmePollIndicationHandler},
+	{MAC_MLME_ASSOCIATE_IND, zb_MacMlmeAssociateIndicationHandler},
+	{MAC_MLME_COMM_STATUS_IND, zb_MacMlmeCommStatusIndicationHandler},
+	{MAC_MLME_ORPHAN_IND, zb_MacMlmeOrphanIndicationHandler},
+	{MAC_MLME_POLL_IND, zb_MacMlmePollIndicationHandler},
 #endif
 #if ZB_ED_ROLE
-	{MAC_MLME_POLL_CNF, tl_zbMacMlmePollConfirmHandler},
+	{MAC_MLME_POLL_CNF, zb_MacMlmePollConfirmHandler},
 #endif
 };
 
 /* Runs the handler of the buffer's primitive; an unknown one is dropped. */
-static void nwkDispatch(zb_buf_t *buf, const nwkPrim_t *p, u8 n)
+static void nwkDispatch(zb_buf_t *buf, const nwkPrim_t *p, uint8_t n)
 {
 	for (; n != 0; n--, p++) {
 		if (p->id == buf->hdr.id) {
@@ -148,15 +148,15 @@ static void nwkDispatch(zb_buf_t *buf, const nwkPrim_t *p, u8 n)
 	zb_buf_free(buf);
 }
 
-void tl_zbNwkTaskProc(void)
+void zb_NwkTaskProc(void)
 {
-	tl_zb_task_t t;
+	zb_task_t t;
 
-	tl_zbTaskQPop(TL_Q_HIGH2NWK, &t);
+	zb_TaskQPop(ZB_Q_HIGH2NWK, &t);
 	if (t.data != NULL) {
 		nwkDispatch((zb_buf_t *)t.data, nwkHighPrims, ARRAY_SIZE(nwkHighPrims));
 	}
-	tl_zbTaskQPop(TL_Q_MAC2NWK, &t);
+	zb_TaskQPop(ZB_Q_MAC2NWK, &t);
 	if (t.data != NULL) {
 		nwkDispatch((zb_buf_t *)t.data, nwkMacPrims, ARRAY_SIZE(nwkMacPrims));
 	}
@@ -164,7 +164,7 @@ void tl_zbNwkTaskProc(void)
 
 /* ---- NLME-RESET (nwk.md 4) ---------------------------------------------- */
 
-void tl_zbNwkNlmeResetRequestHandler(void *arg)
+void zb_NwkNlmeResetRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_reset_req_t req;
@@ -178,7 +178,7 @@ void tl_zbNwkNlmeResetRequestHandler(void *arg)
 		cnf.status = NWK_STATUS_INVALID_REQUEST;
 	} else if (req.warmStart) {
 		/* Keeps NIB, address map and neighbour entries. */
-		tl_zbAdditionNeighborReset();
+		zb_AdditionNeighborReset();
 #if ZB_ROUTER_ROLE
 		nwk_routeInit();
 #endif
@@ -187,17 +187,17 @@ void tl_zbNwkNlmeResetRequestHandler(void *arg)
 		macReq.setAsDefault = true;
 		memcpy(buf->buf, &macReq, sizeof(macReq));
 		nwkResetPending = true;
-		if (tl_zbMacResetRequest(buf) == ZB_RET_OK) {
+		if (zb_MacResetRequest(buf) == ZB_RET_OK) {
 			return;
 		}
 		nwkResetPending = false;
 		cnf.status = NWK_STATUS_INVALID_REQUEST;
 	}
 	memcpy(buf->buf, &cnf, sizeof(cnf));
-	TL_SCHEDULE_TASK(zdo_nlmeResetCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeResetCnf, buf);
 }
 
-void tl_zbMacMlmeResetConfirmHandler(void *arg)
+void zb_MacMlmeResetConfirmHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	mac_mlme_reset_conf_t macCnf;
@@ -214,12 +214,12 @@ void tl_zbMacMlmeResetConfirmHandler(void *arg)
 	cnf.status =
 		(macCnf.status == MAC_SUCCESS) ? NWK_STATUS_SUCCESS : MAC_STA_DISABLE_TRX_FAILURE;
 	memcpy(buf->buf, &cnf, sizeof(cnf));
-	TL_SCHEDULE_TASK(zdo_nlmeResetCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeResetCnf, buf);
 }
 
 /* ---- MAC confirms that only select the procedure ------------------------ */
 
-void tl_zbMacMlmeScanConfirmHandler(void *arg)
+void zb_MacMlmeScanConfirmHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 
@@ -243,7 +243,7 @@ void tl_zbMacMlmeScanConfirmHandler(void *arg)
 	}
 }
 
-void tl_zbMacMlmeStartConfirmHandler(void *arg)
+void zb_MacMlmeStartConfirmHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 
@@ -263,7 +263,7 @@ void tl_zbMacMlmeStartConfirmHandler(void *arg)
 	zb_buf_free(buf);
 }
 
-void tl_zbMacMlmeSyncLossIndicationHandler(void *arg)
+void zb_MacMlmeSyncLossIndicationHandler(void *arg)
 {
 	/* Not used in beaconless networks: nothing is reported. */
 	zb_buf_free((zb_buf_t *)arg);
@@ -271,15 +271,15 @@ void tl_zbMacMlmeSyncLossIndicationHandler(void *arg)
 
 /* ---- network status (nwk.md 5) ------------------------------------------ */
 
-void tl_zbNwkNlmeNwkStatusInd(void *arg, u16 nwkAddr, nwk_statusCode_t status)
+void zb_NwkNlmeNwkStatusInd(void *arg, uint16_t nwkAddr, nwk_statusCode_t status)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_nwkStatus_ind_t ind;
 
 	ind.nwkAddr = nwkAddr;
-	ind.status = (u8)status;
+	ind.status = (uint8_t)status;
 	memcpy(buf->buf, &ind, sizeof(ind));
-	TL_SCHEDULE_TASK(zdo_nlmeStatusInd, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeStatusInd, buf);
 }
 
 #if ZB_ED_ROLE
@@ -287,22 +287,22 @@ void tl_zbNwkNlmeNwkStatusInd(void *arg, u16 nwkAddr, nwk_statusCode_t status)
  * fields are read as arguments before the buffer is reused. */
 void nwk_statusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	tl_zbNwkNlmeNwkStatusInd(rx->buf, cmd->nwkStatus.dstAddr,
+	zb_NwkNlmeNwkStatusInd(rx->buf, cmd->nwkStatus.dstAddr,
 				 (nwk_statusCode_t)cmd->nwkStatus.statusCode);
 }
 #endif
 
 /* ---- addresses and tick ------------------------------------------------- */
 
-u16 tl_zbNwkStochasticAddrCal(void)
+uint16_t zb_NwkStochasticAddrCal(void)
 {
-	u16 addr;
-	u16 idx;
+	uint16_t addr;
+	uint16_t idx;
 
 	do {
 		/* 1 .. 0xfff7 */
-		addr = (u16)(1 + zb_random() % 0xfff7);
-	} while (addr == NIB_NETWORK_ADDRESS() || tl_idxByShortAddr(&idx, addr) == 0);
+		addr = (uint16_t)(1 + zb_random() % 0xfff7);
+	} while (addr == NIB_NETWORK_ADDRESS() || zb_idxByShortAddr(&idx, addr) == 0);
 	return addr;
 }
 

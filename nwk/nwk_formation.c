@@ -32,31 +32,31 @@ typedef enum {
 /* Parameters of the running formation or router start. They must outlast
  * the scan requests, which reuse the buffer. */
 typedef struct {
-	u32 channels;
-	u16 addr;
-	u16 panId;
+	uint32_t channels;
+	uint16_t addr;
+	uint16_t panId;
 	formStage_t stage;
-	u8 duration;
-	u8 channel;
+	uint8_t duration;
+	uint8_t channel;
 } _attribute_aligned_(4) nwkFormation_t;
 
 static nwkFormation_t form;
 
 /* Sends the confirm of a failed formation; the buffer is reused. */
-static void formationFail(zb_buf_t *buf, u8 status)
+static void formationFail(zb_buf_t *buf, uint8_t status)
 {
 	g_zbNwkCtx.state = NLME_STATE_IDLE;
 	buf->buf[0] = status;
-	TL_SCHEDULE_TASK(zdo_nlmeFormationCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeFormationCnf, buf);
 }
 
-static bool formationScan(zb_buf_t *buf, u8 scanType)
+static bool formationScan(zb_buf_t *buf, uint8_t scanType)
 {
 	return nwk_macScan(buf, form.channels, scanType, form.duration);
 }
 
 /* MLME-START of a beaconless PAN on channel; also used to change the PAN ID. */
-bool nwk_macStart(zb_buf_t *buf, u16 panId, u8 channel, bool keepPib)
+bool nwk_macStart(zb_buf_t *buf, uint16_t panId, uint8_t channel, bool keepPib)
 {
 	zb_mac_mlme_start_req_t req __attribute__((aligned(4)));
 
@@ -69,23 +69,23 @@ bool nwk_macStart(zb_buf_t *buf, u16 panId, u8 channel, bool keepPib)
 		/* A running PAN only changes what the caller names. */
 		req.channelPage = g_zbMacPib.phyPageCur;
 		req.beaconOrder = g_zbMacPib.beaconOrder;
-		req.superframeOrder = (u8)g_zbMacPib.superframeOrder;
+		req.superframeOrder = (uint8_t)g_zbMacPib.superframeOrder;
 		req.batteryLifeExt = g_zbMacPib.battLifeExt;
 	}
 #if ZB_COORDINATOR_ROLE
 	req.panCoordinator = g_zbNwkCtx.state != NLME_STATE_ROUTER_START;
 #endif
 	memcpy(buf->buf, &req, sizeof(req));
-	return tl_zbMacStartRequest(buf) == ZB_RET_OK;
+	return zb_MacStartRequest(buf) == ZB_RET_OK;
 }
 
 /* TRUE when a PAN with this identifier was heard on the channel. */
-static bool panIdInUse(u8 channel, u16 panId)
+static bool panIdInUse(uint8_t channel, uint16_t panId)
 {
-	tl_zb_addition_neighbor_entry_t *a;
-	u8 i;
+	zb_addition_neighbor_entry_t *a;
+	uint8_t i;
 
-	for (i = 0; (a = tl_zbAdditionNeighborEntryGetFromIdx(i)) != NULL; i++) {
+	for (i = 0; (a = zb_AdditionNeighborEntryGetFromIdx(i)) != NULL; i++) {
 		if (a->logicChannel == channel && a->panId == panId) {
 			return true;
 		}
@@ -95,17 +95,17 @@ static bool panIdInUse(u8 channel, u16 panId)
 
 /* The NIB identifier when it is free on the channel, else a random free one
  * (nwk-join.md 6.1). FALSE when none was found. */
-static bool panIdChoose(u8 channel, u16 *panId)
+static bool panIdChoose(uint8_t channel, uint16_t *panId)
 {
-	u16 cand;
-	u8 i;
+	uint16_t cand;
+	uint8_t i;
 
 	if (NIB_PAN_ID() != 0xffff && !panIdInUse(channel, NIB_PAN_ID())) {
 		*panId = NIB_PAN_ID();
 		return true;
 	}
 	for (i = 0; i < NWK_PANID_TRIES; i++) {
-		cand = (u16)zb_random();
+		cand = (uint16_t)zb_random();
 		if (cand != 0xffff && !panIdInUse(channel, cand)) {
 			*panId = cand;
 			return true;
@@ -115,18 +115,18 @@ static bool panIdChoose(u8 channel, u16 *panId)
 }
 
 /* Fewest PANs, then least energy (nwk-join.md 6.1). */
-static u8 channelChoose(void)
+static uint8_t channelChoose(void)
 {
-	u8 ch;
-	u8 best = 0;
-	u8 bestCount = 0;
-	u8 bestEnergy = 0;
-	u8 count;
-	u8 energy;
+	uint8_t ch;
+	uint8_t best = 0;
+	uint8_t bestCount = 0;
+	uint8_t bestEnergy = 0;
+	uint8_t count;
+	uint8_t energy;
 	bool found = false;
 
 	for (ch = NWK_CHANNEL_MIN; ch <= NWK_CHANNEL_MAX; ch++) {
-		if (!(form.channels & ((u32)1 << ch))) {
+		if (!(form.channels & ((uint32_t)1 << ch))) {
 			continue;
 		}
 		count = g_zbNwkCtx.formationInfo.channel_pan_count[ch - NWK_CHANNEL_MIN];
@@ -143,13 +143,13 @@ static u8 channelChoose(void)
 
 /* ---- NLME-NETWORK-FORMATION (nwk-join.md 6.1) ---------------------------- */
 
-void tl_zbNwkNlmeNetworkFormationRequestHandler(void *arg)
+void zb_NwkNlmeNetworkFormationRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_nwkFormation_req_t req __attribute__((aligned(4)));
-	u32 channels;
-	u16 addr;
-	u8 status = NWK_STATUS_SUCCESS;
+	uint32_t channels;
+	uint16_t addr;
+	uint8_t status = NWK_STATUS_SUCCESS;
 
 	nwk_load(&req, buf->buf, sizeof(req));
 	channels = req.scanChannels & NWK_CHANNEL_MASK;
@@ -184,7 +184,7 @@ void tl_zbNwkNlmeNetworkFormationRequestHandler(void *arg)
 	}
 	/* A refused request leaves a running formation alone. */
 	buf->buf[0] = status;
-	TL_SCHEDULE_TASK(zdo_nlmeFormationCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeFormationCnf, buf);
 }
 
 void nwk_formationScanCnf(zb_buf_t *buf)
@@ -192,10 +192,10 @@ void nwk_formationScanCnf(zb_buf_t *buf)
 	/* Only the leading fields and the energy list are valid in this buffer
 	 * (mac.md 10); the panDescList of the union is never read. */
 	zb_mac_mlme_scan_conf_t *conf = (zb_mac_mlme_scan_conf_t *)buf->buf;
-	u8 status = conf->status;
-	u8 ch;
-	u8 k = 0;
-	u16 panId;
+	uint8_t status = conf->status;
+	uint8_t ch;
+	uint8_t k = 0;
+	uint16_t panId;
 
 	if (form.stage == FORM_STAGE_ED) {
 		if (status != MAC_SUCCESS) {
@@ -204,7 +204,7 @@ void nwk_formationScanCnf(zb_buf_t *buf)
 		}
 		for (ch = NWK_CHANNEL_MIN; ch <= NWK_CHANNEL_MAX && k < conf->resultListSize;
 		     ch++) {
-			if (form.channels & ((u32)1 << ch)) {
+			if (form.channels & ((uint32_t)1 << ch)) {
 				g_zbNwkCtx.formationInfo.energy_detect[ch - NWK_CHANNEL_MIN] =
 					conf->resultList.energyDetectList[k];
 				k++;
@@ -239,10 +239,10 @@ void nwk_formationScanCnf(zb_buf_t *buf)
 
 /* ---- NLME-START-ROUTER (nwk-join.md 6.2) -------------------------------- */
 
-void tl_zbNwkNlmeStartRouterRequestHandler(void *arg)
+void zb_NwkNlmeStartRouterRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
-	u8 status = NWK_STATUS_SUCCESS;
+	uint8_t status = NWK_STATUS_SUCCESS;
 
 	if (g_zbNwkCtx.state != NLME_STATE_IDLE || !ZBI_IS_UNICAST(NIB_NETWORK_ADDRESS())) {
 		status = NWK_STATUS_INVALID_REQUEST;
@@ -262,7 +262,7 @@ void tl_zbNwkNlmeStartRouterRequestHandler(void *arg)
 		status = NWK_STATUS_STARTUP_FAILURE;
 	}
 	buf->buf[0] = status;
-	TL_SCHEDULE_TASK(zdo_nlmeStartRouterCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeStartRouterCnf, buf);
 }
 
 /* ---- MAC start confirm (formation and router start) ---------------------- */
@@ -271,7 +271,7 @@ void nwk_formationStartCnf(zb_buf_t *buf)
 {
 	mac_mlme_startCnf_t cnf __attribute__((aligned(4)));
 	bool formation = (g_zbNwkCtx.state == NLME_STATE_FORMATION);
-	u16 ref = 0;
+	uint16_t ref = 0;
 
 	nwk_load(&cnf, buf->buf, sizeof(cnf));
 	g_zbNwkCtx.state = NLME_STATE_IDLE;
@@ -288,16 +288,16 @@ void nwk_formationStartCnf(zb_buf_t *buf)
 		if (formation) {
 			g_zbNIB.depth = 0;
 		}
-		tl_zbNwkAddrMapAdd(form.addr, NIB_IEEE_ADDRESS(), &ref);
+		zb_NwkAddrMapAdd(form.addr, NIB_IEEE_ADDRESS(), &ref);
 		nwk_beaconPayloadUpdate();
 	} else if (formation) {
 		g_zbMacPib.shortAddress = MAC_SHORT_ADDR_BROADCAST;
 	}
 	buf->buf[0] = cnf.status;
 	if (formation) {
-		TL_SCHEDULE_TASK(zdo_nlmeFormationCnf, buf);
+		ZB_SCHEDULE_TASK(zdo_nlmeFormationCnf, buf);
 	} else {
-		TL_SCHEDULE_TASK(zdo_nlmeStartRouterCnf, buf);
+		ZB_SCHEDULE_TASK(zdo_nlmeStartRouterCnf, buf);
 	}
 }
 

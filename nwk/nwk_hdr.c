@@ -10,15 +10,15 @@
  * radius and sequence number. */
 #define NWK_HDR_FIXED_LEN 6
 
-static u16 frameCtrlPack(const nwkFrameCtrl_t *c)
+static uint16_t frameCtrlPack(const nwkFrameCtrl_t *c)
 {
-	return (u16)(c->frameType | (c->protocolVer << 2) | (c->discRoute << 6) |
+	return (uint16_t)(c->frameType | (c->protocolVer << 2) | (c->discRoute << 6) |
 		     (c->multicastFlg << 8) | (c->security << 9) | (c->srcRoute << 10) |
 		     (c->dstIEEEAddr << 11) | (c->srcIEEEAddr << 12) | (c->endDevInitiator << 13) |
-		     ((u16)c->reserved << 14)); /* int may be 16 bits */
+		     ((uint16_t)c->reserved << 14)); /* int may be 16 bits */
 }
 
-static void frameCtrlUnpack(nwkFrameCtrl_t *c, u16 v)
+static void frameCtrlUnpack(nwkFrameCtrl_t *c, uint16_t v)
 {
 	c->frameType = v & 0x03;
 	c->protocolVer = (v >> 2) & 0x0f;
@@ -32,19 +32,19 @@ static void frameCtrlUnpack(nwkFrameCtrl_t *c, u16 v)
 	c->reserved = (v >> 14) & 0x03;
 }
 
-static u8 mcastPack(const nwkMcastCtrl_t *m)
+static uint8_t mcastPack(const nwkMcastCtrl_t *m)
 {
-	return (u8)(m->multicastMode | (m->nonmemberRadius << 2) | (m->maxNonmemberRadius << 5));
+	return (uint8_t)(m->multicastMode | (m->nonmemberRadius << 2) | (m->maxNonmemberRadius << 5));
 }
 
-static void mcastUnpack(nwkMcastCtrl_t *m, u8 v)
+static void mcastUnpack(nwkMcastCtrl_t *m, uint8_t v)
 {
 	m->multicastMode = v & 0x03;
 	m->nonmemberRadius = (v >> 2) & 0x07;
 	m->maxNonmemberRadius = (v >> 5) & 0x07;
 }
 
-u8 getNwkHdrSize(nwk_hdr_t *pNwkHdr)
+uint8_t getNwkHdrSize(nwk_hdr_t *pNwkHdr)
 {
 	const nwkFrameCtrl_t *c = &pNwkHdr->frameControl;
 	unsigned int n;
@@ -74,17 +74,17 @@ u8 getNwkHdrSize(nwk_hdr_t *pNwkHdr)
 	if (n > NWK_MAX_FRAME) {
 		return 0;
 	}
-	return (u8)n;
+	return (uint8_t)n;
 }
 
 /* The frame is not checked for length here: nwkHdrParse has no length
  * argument. The caller must make sure that the frame holds at least the
  * header it describes (nwk-frames.md 1.2). The result is 0 when the header
  * would be longer than NWK_MAX_FRAME, and then nothing else is trusted. */
-u8 nwkHdrParse(nwk_hdr_t *pNwkHdr, u8 *msdu)
+uint8_t nwkHdrParse(nwk_hdr_t *pNwkHdr, uint8_t *msdu)
 {
 	const nwkFrameCtrl_t *c;
-	u8 *p = msdu;
+	uint8_t *p = msdu;
 	unsigned int n;
 
 	frameCtrlUnpack(&pNwkHdr->frameControl, zbi_get16(p));
@@ -128,16 +128,16 @@ u8 nwkHdrParse(nwk_hdr_t *pNwkHdr, u8 *msdu)
 		pNwkHdr->frameHdrLen = 0;
 		return 0;
 	}
-	pNwkHdr->frameHdrLen = (u8)n;
-	return (u8)n;
+	pNwkHdr->frameHdrLen = (uint8_t)n;
+	return (uint8_t)n;
 }
 
 /* Writes the header as it is, without the auxiliary header. Absent fields are
  * not read from the structure. */
-u8 *nwkHdrBuilder(u8 *buf, nwk_hdr_t *pNwkHdr)
+uint8_t *nwkHdrBuilder(uint8_t *buf, nwk_hdr_t *pNwkHdr)
 {
 	const nwkFrameCtrl_t *c = &pNwkHdr->frameControl;
-	u8 *p = buf;
+	uint8_t *p = buf;
 
 	p = zbi_put16(p, frameCtrlPack(c));
 	if (c->frameType == FRAME_TYPE_INTERPAN) {

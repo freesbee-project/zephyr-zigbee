@@ -45,7 +45,7 @@ gp_base_t g_gpBaseCtx = {NULL, 0, 2};
 /* Restores the operational channel (channel numbers 11 to 26). */
 static void gpChannelRestore(void)
 {
-	tl_zbMacChannelSet(g_gpBaseCtx.gpOperationalChannel);
+	zb_MacChannelSet(g_gpBaseCtx.gpOperationalChannel);
 }
 
 /* End of the temporary channel period: back to the operational channel and
@@ -64,9 +64,9 @@ static int gpTransmitChannelExpire(void *arg)
 	return zbi_timerNext(&gpChannelEvt, gpTransmitChannelExpireRun());
 }
 
-static bool gpKeyNonZero(const u8 *k)
+static bool gpKeyNonZero(const uint8_t *k)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < GP_KEY_LEN; i++) {
 		if (k[i] != 0) {
@@ -77,7 +77,7 @@ static bool gpKeyNonZero(const u8 *k)
 }
 
 /* The SrcID, or the IEEE address for application id 2, compared as gpdId_t. */
-static bool gpdIdSame(u8 appId, gpdId_t a, gpdId_t b)
+static bool gpdIdSame(uint8_t appId, gpdId_t a, gpdId_t b)
 {
 	if (appId == GP_APP_ID_GPD) {
 		return memcmp(a.gpdIeeeAddr, b.gpdIeeeAddr, sizeof(addrExt_t)) == 0;
@@ -87,13 +87,13 @@ static bool gpdIdSame(u8 appId, gpdId_t a, gpdId_t b)
 
 /* Open GP cluster attributes used for key recovery (gp.md 7). Defined by the
  * open SDK's GP cluster, not in this repository. */
-extern u8 zclGpAttr_gpSharedSecKey[GP_KEY_LEN];
-extern u8 zclGpAttr_gpSharedSecKeyType;
+extern uint8_t zclGpAttr_gpSharedSecKey[GP_KEY_LEN];
+extern uint8_t zclGpAttr_gpSharedSecKeyType;
 
-void gpSwitchToTransmitChannel(u8 operationChannel, u8 tempMasterTxChannel)
+void gpSwitchToTransmitChannel(uint8_t operationChannel, uint8_t tempMasterTxChannel)
 {
-	g_gpBaseCtx.gpOperationalChannel = (u8)(operationChannel + GP_CHANNEL_BASE);
-	tl_zbMacChannelSet((u8)(tempMasterTxChannel + GP_CHANNEL_BASE));
+	g_gpBaseCtx.gpOperationalChannel = (uint8_t)(operationChannel + GP_CHANNEL_BASE);
+	zb_MacChannelSet((uint8_t)(tempMasterTxChannel + GP_CHANNEL_BASE));
 	/* A new call restarts the period. */
 	if (!zbi_timerStart(&gpChannelEvt, gpTransmitChannelExpire, GP_TRANSMIT_CHANNEL_MS)) {
 		/* Without the timer the channel would not come back. */
@@ -113,35 +113,35 @@ void gpTransmitChannelTimeoutStop(void)
 	gpChannelRestore();
 }
 
-u16 gpAliasSrcAddrDerived(u8 appId, gpdId_t gpdId)
+uint16_t gpAliasSrcAddrDerived(uint8_t appId, gpdId_t gpdId)
 {
-	u16 low, high, x;
+	uint16_t low, high, x;
 
 	if (appId != GP_APP_ID_SRC_ID && appId != GP_APP_ID_GPD) {
 		return GP_ALIAS_DEFAULT;
 	}
 	/* For application id 2 the first four octets of the IEEE address. */
-	low = (u16)(gpdId.srcId & 0xFFFF);
-	high = (u16)(gpdId.srcId >> 16);
+	low = (uint16_t)(gpdId.srcId & 0xFFFF);
+	high = (uint16_t)(gpdId.srcId >> 16);
 	if (low >= GP_ALIAS_MIN && low <= GP_ALIAS_MAX) {
 		return low;
 	}
-	x = (u16)(low ^ high);
+	x = (uint16_t)(low ^ high);
 	if (x >= GP_ALIAS_MIN && x <= GP_ALIAS_MAX) {
 		return x;
 	}
-	return (low == 0) ? GP_ALIAS_DEFAULT : (u16)(low - 8);
+	return (low == 0) ? GP_ALIAS_DEFAULT : (uint16_t)(low - 8);
 }
 
-u8 gppTunnelingDelayGet(bool rxAfterTx, u8 lqi, bool firstToForward, bool noRoute)
+uint8_t gppTunnelingDelayGet(bool rxAfterTx, uint8_t lqi, bool firstToForward, bool noRoute)
 {
-	u8 d = rxAfterTx ? 32 : 5;
+	uint8_t d = rxAfterTx ? 32 : 5;
 
 	if (noRoute) {
-		return (u8)(d + 100);
+		return (uint8_t)(d + 100);
 	}
 	if (!firstToForward) {
-		return (u8)(d + ((lqi != 0) ? 32 : 96));
+		return (uint8_t)(d + ((lqi != 0) ? 32 : 96));
 	}
 	return d;
 }
@@ -150,12 +150,12 @@ u8 gppTunnelingDelayGet(bool rxAfterTx, u8 lqi, bool firstToForward, bool noRout
  * IEEE address all 0xFF and capability 0 (gp.md 6). It goes through the stack,
  * which secures it like any other data frame (R22 4.3.1.2); ZDP sequence number
  * and APS counter are 0. */
-void gpDevAnnceAliasSend(u16 aliasNwkAddr)
+void gpDevAnnceAliasSend(uint16_t aliasNwkAddr)
 {
-	u8 pdu[GP_ANNCE_LEN];
+	uint8_t pdu[GP_ANNCE_LEN];
 	epInfo_t info;
-	u8 apsCnt = 0;
-	u8 *p = pdu;
+	uint8_t apsCnt = 0;
+	uint8_t *p = pdu;
 
 	*p++ = 0; /* sequence number */
 	p = zbi_put16(p, aliasNwkAddr);
@@ -173,7 +173,7 @@ void gpDevAnnceAliasSend(u16 aliasNwkAddr)
 	(void)af_dataSend(0, &info, GP_ANNCE_CLUSTER, sizeof pdu, pdu, &apsCnt);
 }
 
-bool gpSecKeyTypeMappingChk(u8 secKeyTypeInProxy, u8 secKeyTypeFromGPDF)
+bool gpSecKeyTypeMappingChk(uint8_t secKeyTypeInProxy, uint8_t secKeyTypeFromGPDF)
 {
 	bool keyBit = secKeyTypeFromGPDF != 0;
 
@@ -189,10 +189,10 @@ bool gpSecKeyTypeMappingChk(u8 secKeyTypeInProxy, u8 secKeyTypeFromGPDF)
 	       secKeyTypeInProxy == GP_KEY_TYPE_DERIVED_INDIVIDUAL;
 }
 
-gpSecRsp_status_t gpKeyRecovery(u8 gpdfKeyType, u8 entryKeyType, u8 *entryKey,
-				gpSecRsp_status_t status, u8 *pKeyType, u8 *pKey)
+gpSecRsp_status_t gpKeyRecovery(uint8_t gpdfKeyType, uint8_t entryKeyType, uint8_t *entryKey,
+				gpSecRsp_status_t status, uint8_t *pKeyType, uint8_t *pKey)
 {
-	const u8 *key = entryKey;
+	const uint8_t *key = entryKey;
 	bool found = gpKeyNonZero(key);
 
 	if ((gpdfKeyType & 0x01) != 0) {
@@ -221,9 +221,9 @@ gpSecRsp_status_t gpKeyRecovery(u8 gpdfKeyType, u8 entryKeyType, u8 *entryKey,
 	return status;
 }
 
-bool gpDataIndDuplicateFind(u8 appId, gpdId_t gpdId, u32 secFrameCounter, u8 handle)
+bool gpDataIndDuplicateFind(uint8_t appId, gpdId_t gpdId, uint32_t secFrameCounter, uint8_t handle)
 {
-	u8 i;
+	uint8_t i;
 	gp_data_ind_entry_t *e;
 
 	for (i = 0; i < GP_DATA_IND_SEC_REQ_TAB_NUM; i++) {
@@ -238,9 +238,9 @@ bool gpDataIndDuplicateFind(u8 appId, gpdId_t gpdId, u32 secFrameCounter, u8 han
 
 /* Frames received through a proxy. A repeat of a tunnelled frame is found as
  * a duplicate even though its entry has the same handle (gp.md 6). */
-bool gpDataTunneledDuplicateCheck(u8 appId, gpdId_t gpdId, u32 secFrameCounter)
+bool gpDataTunneledDuplicateCheck(uint8_t appId, gpdId_t gpdId, uint32_t secFrameCounter)
 {
-	u8 i;
+	uint8_t i;
 	gp_data_ind_entry_t *e;
 
 	for (i = 0; i < GP_DATA_IND_SEC_REQ_TAB_NUM; i++) {

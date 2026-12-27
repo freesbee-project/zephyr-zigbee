@@ -25,15 +25,15 @@
 #include "ss_hash.h"
 
 /* The next outgoing frame counter; FALSE when exhausted. */
-bool ss_frameCounterTake(u32 *counter);
+bool ss_frameCounterTake(uint32_t *counter);
 /* Expected incoming counter of the unique pair of addr. */
 #if !ZB_COORDINATOR_ROLE
 extern ev_timer_event_t *ss_devKeyTimer;
 #endif
 
-u32 ss_pairCounterGet(const u8 *addr);
+uint32_t ss_pairCounterGet(const uint8_t *addr);
 /* FALSE when there is no room to remember the counter. */
-bool ss_pairCounterSet(const u8 *addr, u32 value);
+bool ss_pairCounterSet(const uint8_t *addr, uint32_t value);
 /* ss_devKeyPairSave, with the answer whether the pair was stored. */
 bool ss_devKeyPairStore(const ss_dev_pair_set_t *keyPair);
 
@@ -41,13 +41,13 @@ bool ss_devKeyPairStore(const ss_dev_pair_set_t *keyPair);
 void ss_tcFrameCntReached(void);
 
 /* The choice of ss_pubLinkKeySelect (ss.md 3.3). */
-u8 ss_pubLinkKeyMask(void);
+uint8_t ss_pubLinkKeyMask(void);
 
 /* The key of the pair or the global key to use with a partner (ss.md 6.3). */
-bool ss_linkKeyFor(const u8 *partner, u8 *key, bool *unique);
+bool ss_linkKeyFor(const uint8_t *partner, uint8_t *key, bool *unique);
 
 /* The key under negotiation with addr, or NULL. */
-ss_dev_pair_set_t *ss_pendingKey(const u8 *addr);
+ss_dev_pair_set_t *ss_pendingKey(const uint8_t *addr);
 #if !ZB_COORDINATOR_ROLE
 void ss_pendingKeyDrop(void);
 #endif
@@ -63,17 +63,17 @@ void ss_nwkKeyRotationSeen(void);
 #define SS_TX_NWK       0x02
 #define SS_TX_ACK       0x04
 #define SS_TX_CHILD     0x08 /* radius 1, no route discovery */
-#define SS_TX_KEYID(id) ((u8)((id) << 4))
+#define SS_TX_KEYID(id) ((uint8_t)((id) << 4))
 
 /* Hands an APS command to APS. dstExt may be NULL when not APS-secured. */
-bool ss_cmdSend(u16 dst, const u8 *dstExt, const u8 *cmd, u8 len, u8 handle, u8 flags);
+bool ss_cmdSend(uint16_t dst, const uint8_t *dstExt, const uint8_t *cmd, uint8_t len, uint8_t handle, uint8_t flags);
 
 /* Short address of an extended address from the address map. Unlike
- * tl_zbShortAddrByExtAddr this finds an all-zero or all-FF one as well. */
-bool ss_shortByExt(const u8 *ext, u16 *shortAddr);
+ * zb_ShortAddrByExtAddr this finds an all-zero or all-FF one as well. */
+bool ss_shortByExt(const uint8_t *ext, uint16_t *shortAddr);
 
 /* TRUE if all n octets equal v. */
-bool ss_allEq(const u8 *p, u8 v, u8 n);
+bool ss_allEq(const uint8_t *p, uint8_t v, uint8_t n);
 
 /* ss_cmd.c: command handlers of the joining side. */
 void ss_cmdTransportKey(zb_buf_t *buf, const ss_apsCmdInd_t *ind);

@@ -3,31 +3,31 @@
  * module. RAM code must not call these, they live in flash. */
 #include "zbi.h"
 
-u16 zbi_get16(const u8 *p)
+uint16_t zbi_get16(const uint8_t *p)
 {
-	return (u16)(p[0] | ((u16)p[1] << 8));
+	return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 
-u32 zbi_get32(const u8 *p)
+uint32_t zbi_get32(const uint8_t *p)
 {
-	return (u32)zbi_get16(p) | ((u32)zbi_get16(p + 2) << 16);
+	return (uint32_t)zbi_get16(p) | ((uint32_t)zbi_get16(p + 2) << 16);
 }
 
-u8 *zbi_put16(u8 *p, u16 v)
+uint8_t *zbi_put16(uint8_t *p, uint16_t v)
 {
-	p[0] = (u8)v;
-	p[1] = (u8)(v >> 8);
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
 	return p + 2;
 }
 
-u8 *zbi_put32(u8 *p, u32 v)
+uint8_t *zbi_put32(uint8_t *p, uint32_t v)
 {
-	return zbi_put16(zbi_put16(p, (u16)v), (u16)(v >> 16));
+	return zbi_put16(zbi_put16(p, (uint16_t)v), (uint16_t)(v >> 16));
 }
 
 void zbi_inc16(void *counter)
 {
-	u16 v;
+	uint16_t v;
 
 	memcpy(&v, counter, sizeof v);
 	v++;
@@ -36,7 +36,7 @@ void zbi_inc16(void *counter)
 
 void zbi_inc32(void *counter)
 {
-	u32 v;
+	uint32_t v;
 
 	memcpy(&v, counter, sizeof v);
 	v++;

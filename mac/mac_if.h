@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* What the MAC offers the NWK layer and the GP stub beyond the SDK headers.
  * Everything else crosses the layer boundary as primitives:
- * TL_Q_NWK2MAC downwards, TL_Q_MAC2NWK upwards (mac.md 14.3).
- * Data requests are passed by calling tl_zbMacMcpsDataRequestProc(). */
+ * ZB_Q_NWK2MAC downwards, ZB_Q_MAC2NWK upwards (mac.md 14.3).
+ * Data requests are passed by calling zb_MacMcpsDataRequestProc(). */
 #ifndef MAC_IF_H
 #define MAC_IF_H
 

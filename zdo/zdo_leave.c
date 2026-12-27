@@ -23,7 +23,7 @@
 
 #if ZB_ED_ROLE
 static ev_timer_event_t pollEvt; /* end device poll period */
-static u8 parentFails;
+static uint8_t parentFails;
 #endif
 static ev_timer_event_t *leaveEvt; /* end of the membership after a leave */
 static bool leaveRejoin;           /* the leave being finished asks for rejoin */
@@ -31,14 +31,14 @@ static bool leaveRetrying;         /* its rejoin has not started yet */
 static bool leaveOwed;             /* the pool gave no timer for the end */
 
 /* The mask of the channel the device is on; 0 when it is out of range. */
-static u32 ownChannelMask(void)
+static uint32_t ownChannelMask(void)
 {
-	u8 ch = g_zbMacPib.phyChannelCur;
+	uint8_t ch = g_zbMacPib.phyChannelCur;
 
 	if (ch < ZDO_CHANNEL_MIN || ch > ZDO_CHANNEL_MAX) {
 		return 0;
 	}
-	return (u32)1 << ch;
+	return (uint32_t)1 << ch;
 }
 
 /* ---- many-to-one route discovery (zdo.md 4.2, 4.12) ---------------------- */
@@ -80,7 +80,7 @@ static int pollTick(void *arg)
 	memset(&req, 0, sizeof req);
 	req.track = FALSE;
 	memcpy(b->buf, &req, sizeof req);
-	if (tl_zbPrimitivePost(TL_Q_HIGH2NWK, NWK_NLME_SYNC_REQ, b) != ZB_RET_OK) {
+	if (zb_PrimitivePost(ZB_Q_HIGH2NWK, NWK_NLME_SYNC_REQ, b) != ZB_RET_OK) {
 		zb_buf_free(b);
 	}
 	return 0; /* repeat with the same period */
@@ -89,7 +89,7 @@ static int pollTick(void *arg)
 
 /* Starts polling every periodMs; 0 stops it. Only end devices poll. The
  * attribute setter and the start after join are the callers' decision. */
-void zdo_pollStart(u32 periodMs)
+void zdo_pollStart(uint32_t periodMs)
 {
 #if ZB_ED_ROLE
 	if (periodMs == 0) {
@@ -105,7 +105,7 @@ void zdo_pollStart(u32 periodMs)
 #endif
 }
 
-u32 zdo_pollPeriod(void)
+uint32_t zdo_pollPeriod(void)
 {
 #if ZB_ED_ROLE
 	return ev_timer_exist(&pollEvt) ? pollEvt.period : 0;
@@ -129,8 +129,8 @@ void zdo_pollStop(void)
 void zdo_parentFailure(void)
 {
 #if ZB_ED_ROLE
-	u8 threshold = zdo_cfg_attributes.config_parent_link_retry_threshold;
-	u32 mask = ownChannelMask();
+	uint8_t threshold = zdo_cfg_attributes.config_parent_link_retry_threshold;
+	uint32_t mask = ownChannelMask();
 
 	if (parentFails != 0xFFu) {
 		parentFails++;
@@ -180,8 +180,8 @@ void zdo_nlmeSyncCnf(void *buf)
 void zdo_nlmeForgetDev(addrExt_t nodeIeeeAddr, bool rejoin)
 {
 	addrExt_t ext;
-	u16 shortAddr = 0;
-	u16 idx = 0;
+	uint16_t shortAddr = 0;
+	uint16_t idx = 0;
 
 	memcpy(ext, nodeIeeeAddr, EXT_ADDR_LEN);
 #if ZB_COORDINATOR_ROLE
@@ -190,8 +190,8 @@ void zdo_nlmeForgetDev(addrExt_t nodeIeeeAddr, bool rejoin)
 		(void)ss_devKeyPairDelete(ext);
 	}
 #endif
-	/* tl_zbShortAddrByExtAddr returns 0 when the address is in the map. */
-	if (tl_zbShortAddrByExtAddr(&shortAddr, ext, &idx) != 0) {
+	/* zb_ShortAddrByExtAddr returns 0 when the address is in the map. */
+	if (zb_ShortAddrByExtAddr(&shortAddr, ext, &idx) != 0) {
 		return;
 	}
 	if (!rejoin) {
@@ -210,7 +210,7 @@ void zdo_nlmeForgetDev(addrExt_t nodeIeeeAddr, bool rejoin)
 /* ---- leaving (zdo.md 4.10) ----------------------------------------------- */
 
 /* The delay after a leave confirm, in milliseconds. */
-static u32 leaveDelayMs(void)
+static uint32_t leaveDelayMs(void)
 {
 #if ZB_ROUTER_ROLE
 	/* The NIB value is in microseconds. */
@@ -254,7 +254,7 @@ static void leaveFinishWithoutRejoin(void)
  * again: the network data is not given up for that. */
 static int leaveEndRun(void)
 {
-	u32 mask = ownChannelMask();
+	uint32_t mask = ownChannelMask();
 
 	if (!leaveRetrying) {
 		g_zbNwkCtx.joined = FALSE;
@@ -362,16 +362,16 @@ void zdo_nlmeLeaveInd(void *buf)
 #endif
 #if ZB_ROUTER_ROLE && !ZB_COORDINATOR_ROLE
 	{
-		u16 shortAddr = 0;
-		u16 idx = 0;
+		uint16_t shortAddr = 0;
+		uint16_t idx = 0;
 
 		/* NWK reports the leave of any neighbour; the Trust Center is told
 		 * of a child only (R22 4.6.3.6). */
-		const tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByExtAddr(ext);
+		const zb_normal_neighbor_entry_t *e = nwk_neTblGetByExtAddr(ext);
 		bool child = e != NULL && (e->relationship == NEIGHBOR_IS_CHILD ||
 					   e->relationship == NEIGHBOR_IS_UNAUTH_CHILD);
 
-		if (child && !ind.rejoin && tl_zbShortAddrByExtAddr(&shortAddr, ext, &idx) == 0) {
+		if (child && !ind.rejoin && zb_ShortAddrByExtAddr(&shortAddr, ext, &idx) == 0) {
 			ss_childLeft(ext, shortAddr);
 		}
 	}
@@ -398,7 +398,7 @@ void zdo_ssLeaveSelf(void)
 
 /* Trust Center: a child of a router left (ss.md 8.8). The device is forgotten
  * as a leave without rejoin, and the application is told. */
-void zdo_ssDeviceLeft(const u8 *extAddr, u16 shortAddr)
+void zdo_ssDeviceLeft(const uint8_t *extAddr, uint16_t shortAddr)
 {
 	nlme_leave_ind_t ind;
 
@@ -442,7 +442,7 @@ void zdo_nlmeStatusInd(void *buf)
 	case NWK_COMMAND_STATUS_ADDRESS_CONFLICT:
 		/* NWK reads the address from the buffer and frees it. */
 		zbi_put16(b->buf, ind.nwkAddr);
-		tl_zbNwkStatusAddrConflictInd(b);
+		zb_NwkStatusAddrConflictInd(b);
 		return;
 #endif
 	case NWK_COMMAND_STATUS_PAN_IDENTIFIER_UPDATE:

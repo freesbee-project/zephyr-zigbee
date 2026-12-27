@@ -27,16 +27,16 @@ typedef char apsRxIndRoom[(RX_IND_OFF + SS_APS_AUX_MAX + 127 + SS_MIC_LEN <= ZB_
 
 static apsDataIndCb_t dataIndObserver;
 
-void tl_apsDataIndRegister(apsDataIndCb_t cb)
+void zb_apsDataIndRegister(apsDataIndCb_t cb)
 {
 	dataIndObserver = cb;
 }
 
 /* ---- header ------------------------------------------------------------- */
 
-bool aps_hdrParse(aps_hdr_t *h, const u8 *p, u8 len)
+bool aps_hdrParse(aps_hdr_t *h, const uint8_t *p, uint8_t len)
 {
-	u8 type, base;
+	uint8_t type, base;
 	bool grouped = FALSE;
 
 	memset(h, 0, sizeof *h);
@@ -44,7 +44,7 @@ bool aps_hdrParse(aps_hdr_t *h, const u8 *p, u8 len)
 		return FALSE;
 	}
 	h->fc = p[0];
-	type = (u8)APS_FC_TYPE(h->fc);
+	type = (uint8_t)APS_FC_TYPE(h->fc);
 
 	if (type == APS_FC_CMD || (type == APS_FC_ACK && (h->fc & APS_FC_ACKFMT))) {
 		if (len < (type == APS_FC_CMD ? 3 : 2)) {
@@ -74,7 +74,7 @@ bool aps_hdrParse(aps_hdr_t *h, const u8 *p, u8 len)
 		h->dstEp = p[1];
 	}
 	{
-		const u8 *q = p + base - 6;
+		const uint8_t *q = p + base - 6;
 
 		h->cluster = zbi_get16(q);
 		h->profile = zbi_get16(q + 2);
@@ -86,26 +86,26 @@ bool aps_hdrParse(aps_hdr_t *h, const u8 *p, u8 len)
 	if (h->fc & APS_FC_EXT) {
 		if (type == APS_FC_ACK) {
 			/* Block acknowledgement: extended frame control, block, bitfield. */
-			if (len < (u8)(base + 3)) {
+			if (len < (uint8_t)(base + 3)) {
 				return FALSE;
 			}
 			h->extFc = p[base];
 			h->block = p[base + 1];
 			h->ackBits = p[base + 2];
-			h->hdrLen = (u8)(base + 3);
+			h->hdrLen = (uint8_t)(base + 3);
 			return TRUE;
 		}
-		if (len < (u8)(base + 1)) {
+		if (len < (uint8_t)(base + 1)) {
 			return FALSE;
 		}
 		h->extFc = p[base];
-		h->hdrLen = (u8)(base + 1);
+		h->hdrLen = (uint8_t)(base + 1);
 		if ((h->extFc & 3) != 0) {
-			if (len < (u8)(base + 2)) {
+			if (len < (uint8_t)(base + 2)) {
 				return FALSE;
 			}
 			h->block = p[base + 1];
-			h->hdrLen = (u8)(base + 2);
+			h->hdrLen = (uint8_t)(base + 2);
 		}
 	}
 	return TRUE;
@@ -114,12 +114,12 @@ bool aps_hdrParse(aps_hdr_t *h, const u8 *p, u8 len)
 /* ---- duplicates (aps.md 7.4) -------------------------------------------- */
 
 /* The address map entry of a short address in use, or NULL. */
-static tl_zb_addr_map_entry_t *dupEntry(u16 shortAddr)
+static zb_addr_map_entry_t *dupEntry(uint16_t shortAddr)
 {
-	u16 i;
+	uint16_t i;
 
-	for (i = 0; i < TL_ZB_NWK_ADDR_MAP_NUM; i++) {
-		tl_zb_addr_map_entry_t *e = &g_nwkAddrMap.addrMap[i];
+	for (i = 0; i < ZB_NWK_ADDR_MAP_NUM; i++) {
+		zb_addr_map_entry_t *e = &g_nwkAddrMap.addrMap[i];
 
 		if (e->used && e->shortAddr == shortAddr) {
 			return e;
@@ -132,15 +132,15 @@ static tl_zb_addr_map_entry_t *dupEntry(u16 shortAddr)
 #define DUP_OTHERS 8
 
 static struct {
-	u16 addr;
-	u8 cnt;
-	u8 clock; /* 0: free */
+	uint16_t addr;
+	uint8_t cnt;
+	uint8_t clock; /* 0: free */
 } _attribute_aligned_(4) dupOthers[DUP_OTHERS];
 
-static bool dupOther(u16 addr, u8 counter, u8 life)
+static bool dupOther(uint16_t addr, uint8_t counter, uint8_t life)
 {
-	u8 i;
-	u8 slot = 0;
+	uint8_t i;
+	uint8_t slot = 0;
 	bool dup;
 
 	for (i = 0; i < DUP_OTHERS; i++) {
@@ -160,31 +160,31 @@ static bool dupOther(u16 addr, u8 counter, u8 life)
 	return dup;
 }
 
-u8 aps_duplicate_check(u16 src_addr, u8 aps_counter)
+uint8_t aps_duplicate_check(uint16_t src_addr, uint8_t aps_counter)
 {
-	tl_zb_addr_map_entry_t *e = dupEntry(src_addr);
-	u16 life;
+	zb_addr_map_entry_t *e = dupEntry(src_addr);
+	uint16_t life;
 	bool dup;
 
-	life = (u16)APS_ACK_EXPIRY * (u16)APS_MAX_FRAME_RETRIES + 1u;
+	life = (uint16_t)APS_ACK_EXPIRY * (uint16_t)APS_MAX_FRAME_RETRIES + 1u;
 	if (life > DUP_LIFE_MAX) {
 		life = DUP_LIFE_MAX;
 	}
 	if (e == NULL) {
-		return dupOther(src_addr, aps_counter, (u8)life) ? 1 : 0;
+		return dupOther(src_addr, aps_counter, (uint8_t)life) ? 1 : 0;
 	}
 	dup = e->aps_dup_clock != 0 && e->aps_dup_cnt == aps_counter;
 	e->aps_dup_cnt = aps_counter;
-	e->aps_dup_clock = (u8)life;
+	e->aps_dup_clock = (uint8_t)life;
 	return dup ? 1 : 0;
 }
 
 void aps_dupTick(void)
 {
-	u16 i;
+	uint16_t i;
 
-	for (i = 0; i < TL_ZB_NWK_ADDR_MAP_NUM; i++) {
-		tl_zb_addr_map_entry_t *e = &g_nwkAddrMap.addrMap[i];
+	for (i = 0; i < ZB_NWK_ADDR_MAP_NUM; i++) {
+		zb_addr_map_entry_t *e = &g_nwkAddrMap.addrMap[i];
 
 		if (e->aps_dup_clock != 0) {
 			e->aps_dup_clock--;
@@ -199,7 +199,7 @@ void aps_dupTick(void)
 
 bool aps_dupPending(void)
 {
-	u16 i;
+	uint16_t i;
 
 	for (i = 0; i < DUP_OTHERS; i++) {
 		if (dupOthers[i].clock != 0) {
@@ -207,7 +207,7 @@ bool aps_dupPending(void)
 		}
 	}
 
-	for (i = 0; i < TL_ZB_NWK_ADDR_MAP_NUM; i++) {
+	for (i = 0; i < ZB_NWK_ADDR_MAP_NUM; i++) {
 		if (g_nwkAddrMap.addrMap[i].aps_dup_clock != 0) {
 			return TRUE;
 		}
@@ -217,9 +217,9 @@ bool aps_dupPending(void)
 
 void aps_rxInit(void)
 {
-	u16 i;
+	uint16_t i;
 
-	for (i = 0; i < TL_ZB_NWK_ADDR_MAP_NUM; i++) {
+	for (i = 0; i < ZB_NWK_ADDR_MAP_NUM; i++) {
 		g_nwkAddrMap.addrMap[i].aps_dup_cnt = 0;
 		g_nwkAddrMap.addrMap[i].aps_dup_clock = 0;
 	}
@@ -228,11 +228,11 @@ void aps_rxInit(void)
 /* ---- acknowledgements (aps.md 11.3) -------------------------------------- */
 
 bool aps_ackSend(const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured, bool nwkSecured,
-		 u8 block, u8 ackBits)
+		 uint8_t block, uint8_t ackBits)
 {
 	zb_buf_t *buf;
-	u8 *apdu;
-	u8 n;
+	uint8_t *apdu;
+	uint8_t n;
 	addrExt_t *peer;
 
 	buf = zb_buf_allocate();
@@ -264,14 +264,14 @@ bool aps_ackSend(const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured, bo
 		}
 		n = aps_hdrBuild(apdu, &a);
 		if (secured) {
-			peer = tl_zbExtAddrPtrByShortAddr(ind->src_short_addr);
+			peer = zb_ExtAddrPtrByShortAddr(ind->src_short_addr);
 			apdu[0] |= APS_FC_SECURITY;
 			if (peer == NULL ||
-			    !ss_apsSecure(apdu, n, 0, (const u8 *)peer, SS_KEYID_DATA, FALSE)) {
+			    !ss_apsSecure(apdu, n, 0, (const uint8_t *)peer, SS_KEYID_DATA, FALSE)) {
 				zb_buf_free(buf);
 				return FALSE;
 			}
-			n = (u8)(n + SS_APS_AUX_LEN(SS_KEYID_DATA, FALSE) + SS_MIC_LEN);
+			n = (uint8_t)(n + SS_APS_AUX_LEN(SS_KEYID_DATA, FALSE) + SS_MIC_LEN);
 		}
 	}
 
@@ -282,7 +282,7 @@ bool aps_ackSend(const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured, bo
 }
 
 /* A received acknowledgement, data or command, block or not. */
-static void rxAck(zb_buf_t *buf, u16 src, const aps_hdr_t *h)
+static void rxAck(zb_buf_t *buf, uint16_t src, const aps_hdr_t *h)
 {
 	if ((h->fc & (APS_FC_ACKFMT | APS_FC_EXT)) == APS_FC_EXT) {
 		(void)aps_fragAck(src, h); /* checks extFc */
@@ -296,7 +296,7 @@ static void rxAck(zb_buf_t *buf, u16 src, const aps_hdr_t *h)
 
 /* dst is the own address or a broadcast one: only the network key and the
  * key switch are sent to all (R22 4.4.3, 4.4.6). */
-static bool cmdAccepted(u8 id, u16 dst)
+static bool cmdAccepted(uint8_t id, uint16_t dst)
 {
 	if (!ZBI_IS_UNICAST(dst) && id != 0x05 && id != 0x09) {
 		return FALSE;
@@ -315,11 +315,11 @@ static bool cmdAccepted(u8 id, u16 dst)
 
 /* Gives an indication to each member endpoint of a group. The copies are made
  * before the first one is posted, since the first post hands buf away. */
-static void deliverGroup(zb_buf_t *buf, const aps_data_ind_t *ind, u16 group)
+static void deliverGroup(zb_buf_t *buf, const aps_data_ind_t *ind, uint16_t group)
 {
-	u8 n = 0, i;
-	u8 *eps;
-	u16 off;
+	uint8_t n = 0, i;
+	uint8_t *eps;
+	uint16_t off;
 
 	if (aps_group_search_by_addr(group) == NULL) {
 		zb_buf_free(buf);
@@ -333,7 +333,7 @@ static void deliverGroup(zb_buf_t *buf, const aps_data_ind_t *ind, u16 group)
 	if (n > APS_EP_NUM_IN_GROUP_TBL) {
 		n = APS_EP_NUM_IN_GROUP_TBL;
 	}
-	off = (u16)(ind->asdu - buf->buf);
+	off = (uint16_t)(ind->asdu - buf->buf);
 
 	for (i = 0; i < n; i++) {
 		zb_buf_t *tgt = (i + 1 < n) ? zb_buf_allocate() : NULL;
@@ -341,7 +341,7 @@ static void deliverGroup(zb_buf_t *buf, const aps_data_ind_t *ind, u16 group)
 
 		if (tgt == NULL) {
 			tgt = buf; /* the last one, or no memory for more */
-			n = (u8)(i + 1);
+			n = (uint8_t)(i + 1);
 		} else {
 			memcpy(tgt->buf, buf->buf, ZB_BUF_SIZE);
 		}
@@ -350,7 +350,7 @@ static void deliverGroup(zb_buf_t *buf, const aps_data_ind_t *ind, u16 group)
 		x.dst_ep = eps[i];
 		x.asdu = tgt->buf + off;
 		memcpy(tgt->buf, &x, sizeof x);
-		tl_zbTaskPost(af_aps_data_entry, tgt);
+		zb_TaskPost(af_aps_data_entry, tgt);
 	}
 }
 
@@ -363,10 +363,10 @@ void aps_nwk_data_indication_cb(void *p)
 	aps_hdr_t h;
 	aps_data_ind_t ind;
 	ss_apsCmdInd_t ci;
-	u8 *frame;
-	u8 *payload;
-	u8 payloadLen, auxLen = 0;
-	u16 nsduOff, groupAddr = 0;
+	uint8_t *frame;
+	uint8_t *payload;
+	uint8_t payloadLen, auxLen = 0;
+	uint16_t nsduOff, groupAddr = 0;
 	bool secured = FALSE, nwkSecured, isCmd, groupAps, groupNwk, group, ackOk;
 
 	memcpy(&nd, buf->buf, sizeof nd);
@@ -374,7 +374,7 @@ void aps_nwk_data_indication_cb(void *p)
 		zb_buf_free(buf);
 		return;
 	}
-	nsduOff = (u16)(nd.nsdu - buf->buf);
+	nsduOff = (uint16_t)(nd.nsdu - buf->buf);
 	if (nsduOff + nd.nsduLen > ZB_BUF_SIZE || RX_IND_OFF + nd.nsduLen > ZB_BUF_SIZE) {
 		zb_buf_free(buf);
 		return;
@@ -424,20 +424,20 @@ void aps_nwk_data_indication_cb(void *p)
 	memmove(frame, nd.nsdu, nd.nsduLen);
 	memset(&ci, 0, sizeof ci);
 	if (h.fc & APS_FC_SECURITY) {
-		u8 len = nd.nsduLen;
+		uint8_t len = nd.nsduLen;
 
 		if (!ss_apsUnsecure(frame, h.hdrLen, &len, nd.srcAddr, &auxLen, &ci.sec)) {
 			zb_buf_free(buf);
 			return;
 		}
-		if ((u16)h.hdrLen + auxLen + len > nd.nsduLen) {
+		if ((uint16_t)h.hdrLen + auxLen + len > nd.nsduLen) {
 			zb_buf_free(buf);
 			return;
 		}
 		payloadLen = len;
 		secured = TRUE;
 	} else {
-		payloadLen = (u8)(nd.nsduLen - h.hdrLen);
+		payloadLen = (uint8_t)(nd.nsduLen - h.hdrLen);
 	}
 	payload = frame + h.hdrLen + auxLen;
 
@@ -517,5 +517,5 @@ void aps_nwk_data_indication_cb(void *p)
 		deliverGroup(buf, &ind, groupAddr);
 		return;
 	}
-	tl_zbTaskPost(af_aps_data_entry, buf);
+	zb_TaskPost(af_aps_data_entry, buf);
 }

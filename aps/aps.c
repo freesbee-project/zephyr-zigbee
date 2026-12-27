@@ -18,14 +18,14 @@
 void secondClockStop(void);
 
 /* Last value handed out by aps_get_counter_value. */
-static u8 apsCounter;
+static uint8_t apsCounter;
 /* Next handle to try; allocation is cyclic. */
-static u8 handleNext;
+static uint8_t handleNext;
 
 /* AIB values after aps_init (aps.md 3.1). */
 static void aibInit(void)
 {
-	u8 win = APS_MAX_WINDOW_SIZE;
+	uint8_t win = APS_MAX_WINDOW_SIZE;
 
 	aps_ib.aps_channel_mask = APS_SUPPORTED_CHANNELS;
 	memset(aps_ib.aps_use_ext_panid, 0, sizeof(addrExt_t));
@@ -45,7 +45,7 @@ static void aibInit(void)
 	aps_ib.aps_zdo_restricted_mode = 0;
 }
 
-aps_status_t apsSetChnMsk(u32 chnMask)
+aps_status_t apsSetChnMsk(uint32_t chnMask)
 {
 	if ((chnMask & ~APS_SUPPORTED_CHANNELS) != 0) {
 		return APS_STATUS_INVALID_PARAMETER;
@@ -56,7 +56,7 @@ aps_status_t apsSetChnMsk(u32 chnMask)
 
 void aps_init(void)
 {
-	apsCounter = (u8)ZB_RANDOM();
+	apsCounter = (uint8_t)ZB_RANDOM();
 	handleNext = 0;
 
 	aps_txInit();
@@ -74,13 +74,13 @@ void aps_init(void)
 	aibInit();
 }
 
-u8 aps_get_counter_value(void)
+uint8_t aps_get_counter_value(void)
 {
 	apsCounter++;
 	return apsCounter;
 }
 
-u8 aps_get_current_counter_value(void)
+uint8_t aps_get_current_counter_value(void)
 {
 	return apsCounter;
 }
@@ -88,14 +88,14 @@ u8 aps_get_current_counter_value(void)
 /* A handle that no transmission cache entry holds (aps.md 3.4). Frames whose
  * entry does not exist yet are not seen here; the cyclic order makes a clash
  * with them practically impossible. */
-u8 aps_handleAlloc(void)
+uint8_t aps_handleAlloc(void)
 {
-	u8 tries;
+	uint8_t tries;
 
 	for (tries = 0; tries < APS_DATA_HANDLE_NUM; tries++) {
-		u8 cand = handleNext;
+		uint8_t cand = handleNext;
 
-		handleNext = (u8)((handleNext + 1) & (APS_DATA_HANDLE_NUM - 1));
+		handleNext = (uint8_t)((handleNext + 1) & (APS_DATA_HANDLE_NUM - 1));
 		if (aps_txGet(cand) == NULL) {
 			return cand;
 		}

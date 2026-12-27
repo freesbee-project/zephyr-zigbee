@@ -26,7 +26,7 @@
 
 #if !defined(ZB_ROUTER_ROLE) && defined(ZB_COORDINATOR_ROLE)
 /* mac_int.h declares the indirect queue under ZB_ROUTER_ROLE only. */
-u8 mac_indirectAdd(const mac_txFrame_t *f, u8 addrMode, const u8 *addr);
+uint8_t mac_indirectAdd(const mac_txFrame_t *f, uint8_t addrMode, const uint8_t *addr);
 #endif
 
 /* One base superframe is 15.36 ms: 960 symbols of 16 us. */
@@ -56,34 +56,34 @@ enum {
 
 typedef struct {
 	zb_buf_t *buf; /* request buffer, which receives the confirm */
-	u16 respShort;
+	uint16_t respShort;
 	addr_t coord; /* parent address of the request */
 	addrExt_t respParent;
-	u8 state;
-	u8 respStatus;
-	u8 respGot;      /* response accepted while the request was queued */
-	u8 pollInFlight; /* a poll of an earlier association is still queued */
-	u8 timerFired;
+	uint8_t state;
+	uint8_t respStatus;
+	uint8_t respGot;      /* response accepted while the request was queued */
+	uint8_t pollInFlight; /* a poll of an earlier association is still queued */
+	uint8_t timerFired;
 } _attribute_aligned_(4) mac_assoc_t;
 
 typedef struct {
 	zb_buf_t *buf; /* request buffer, which receives the confirm */
-	u32 remain;    /* requested channels not visited yet */
-	u8 active;
-	u8 type;
-	u8 duration;
-	u8 page;
-	u8 cur;         /* channel being scanned */
-	u8 prevChannel; /* operating channel before the scan */
-	u8 edCount;
-	u8 beacons;
-	u8 found; /* orphan scan: valid realignment seen */
-	u8 dwellDone;
-	u8 reqPending;    /* the request of this channel is not queued yet */
-	u8 switchPending; /* the next channel waits for a frame on the air */
-	u8 reqTries;
-	u8 reqSent; /* the request is queued and not complete */
-	u16 switchTries;
+	uint32_t remain;    /* requested channels not visited yet */
+	uint8_t active;
+	uint8_t type;
+	uint8_t duration;
+	uint8_t page;
+	uint8_t cur;         /* channel being scanned */
+	uint8_t prevChannel; /* operating channel before the scan */
+	uint8_t edCount;
+	uint8_t beacons;
+	uint8_t found; /* orphan scan: valid realignment seen */
+	uint8_t dwellDone;
+	uint8_t reqPending;    /* the request of this channel is not queued yet */
+	uint8_t switchPending; /* the next channel waits for a frame on the air */
+	uint8_t reqTries;
+	uint8_t reqSent; /* the request is queued and not complete */
+	uint16_t switchTries;
 } _attribute_aligned_(4) mac_scan_t;
 
 static mac_assoc_t g_assoc;
@@ -93,11 +93,11 @@ static ev_timer_event_t g_scanTimer;
 static ev_timer_event_t g_assocTimer;
 
 static zb_buf_t *g_postQ[MLME_POST_SLOTS]; /* the primitive is in hdr.id */
-static u8 g_postCount;
+static uint8_t g_postCount;
 
 /* ---- timers --------------------------------------------------------------- */
 
-static void timerStart(ev_timer_event_t *t, u32 ms)
+static void timerStart(ev_timer_event_t *t, uint32_t ms)
 {
 	ev_unon_timer(t);
 	ev_on_timer(t, ms);
@@ -106,22 +106,22 @@ static void timerStart(ev_timer_event_t *t, u32 ms)
 /* data: the flag to raise. */
 static int flagTimerCb(void *data)
 {
-	*(u8 *)data = 1;
+	*(uint8_t *)data = 1;
 	return 0;
 }
 
-static u32 respWaitMs(void)
+static uint32_t respWaitMs(void)
 {
-	return (u32)g_zbMacPib.respWaitTime * MLME_BASE_SF_US / 1000u;
+	return (uint32_t)g_zbMacPib.respWaitTime * MLME_BASE_SF_US / 1000u;
 }
 
 /* ---- queue to the NWK layer ------------------------------------------------ */
 
 /* Posts a confirm or indication. On overflow it is kept for mac_mlmePoll, so
  * the order is preserved and the caller's buffer is never lost. */
-static void mlmePost(u8 prim, zb_buf_t *buf)
+static void mlmePost(uint8_t prim, zb_buf_t *buf)
 {
-	if (g_postCount == 0 && tl_zbPrimitivePost(TL_Q_MAC2NWK, prim, buf) == ZB_RET_OK) {
+	if (g_postCount == 0 && zb_PrimitivePost(ZB_Q_MAC2NWK, prim, buf) == ZB_RET_OK) {
 		return;
 	}
 	if (g_postCount < MLME_POST_SLOTS) {
@@ -136,7 +136,7 @@ static void mlmePost(u8 prim, zb_buf_t *buf)
 static void mlmePostRetry(void)
 {
 	while (g_postCount != 0 &&
-	       tl_zbPrimitivePost(TL_Q_MAC2NWK, g_postQ[0]->hdr.id, g_postQ[0]) == ZB_RET_OK) {
+	       zb_PrimitivePost(ZB_Q_MAC2NWK, g_postQ[0]->hdr.id, g_postQ[0]) == ZB_RET_OK) {
 		g_postCount--;
 		memmove(g_postQ, g_postQ + 1, g_postCount * sizeof(g_postQ[0]));
 	}
@@ -145,13 +145,13 @@ static void mlmePostRetry(void)
 /* ---- addresses and headers ------------------------------------------------- */
 
 #if MLME_PARENT
-static void addrExtSet(addr_t *a, const u8 *ext)
+static void addrExtSet(addr_t *a, const uint8_t *ext)
 {
 	a->addrMode = ZB_ADDR_64BIT_DEV;
 	memcpy(a->addr.extAddr, ext, sizeof(addrExt_t));
 }
 
-static void addrShortSet(addr_t *a, u16 s)
+static void addrShortSet(addr_t *a, uint16_t s)
 {
 	a->addrMode = ZB_ADDR_16BIT_DEV_OR_BROADCAST;
 	a->addr.shortAddr = s;
@@ -160,7 +160,7 @@ static void addrShortSet(addr_t *a, u16 s)
 
 /* ---- confirms ------------------------------------------------------------ */
 
-static void scanReply(zb_buf_t *buf, u8 status, u8 type, u8 page, u8 size, u32 unscanned)
+static void scanReply(zb_buf_t *buf, uint8_t status, uint8_t type, uint8_t page, uint8_t size, uint32_t unscanned)
 {
 	zb_mac_mlme_scan_conf_t *c = (zb_mac_mlme_scan_conf_t *)buf;
 
@@ -174,7 +174,7 @@ static void scanReply(zb_buf_t *buf, u8 status, u8 type, u8 page, u8 size, u32 u
 	mlmePost(MAC_MLME_SCAN_CNF, buf);
 }
 
-static void startReply(zb_buf_t *buf, u8 status)
+static void startReply(zb_buf_t *buf, uint8_t status)
 {
 	mac_mlme_startCnf_t *c = (mac_mlme_startCnf_t *)buf;
 
@@ -183,7 +183,7 @@ static void startReply(zb_buf_t *buf, u8 status)
 }
 
 /* Confirm of MLME-ASSOCIATE. parent NULL gives an all-zero address. */
-static void assocConfirm(zb_buf_t *buf, u8 status, const u8 *parent, u16 shortA)
+static void assocConfirm(zb_buf_t *buf, uint8_t status, const uint8_t *parent, uint16_t shortA)
 {
 	zb_mlme_associate_conf_t *c = (zb_mlme_associate_conf_t *)buf;
 
@@ -199,7 +199,7 @@ static void assocConfirm(zb_buf_t *buf, u8 status, const u8 *parent, u16 shortA)
 #if MLME_PARENT
 /* MLME-COMM-STATUS.indication, written into buf. src and dst must not point
  * into buf. */
-static void commStatus(zb_buf_t *buf, u8 status, u8 isAssoc, const u8 *srcExt, const addr_t *dst)
+static void commStatus(zb_buf_t *buf, uint8_t status, uint8_t isAssoc, const uint8_t *srcExt, const addr_t *dst)
 {
 	zb_mlme_comm_status_ind_t *c = (zb_mlme_comm_status_ind_t *)buf;
 
@@ -215,10 +215,10 @@ static void commStatus(zb_buf_t *buf, u8 status, u8 isAssoc, const u8 *srcExt, c
 
 #if MLME_PARENT
 /* Coordinator realignment (mac.md 12.1), from our PAN. */
-static u8 realignSend(u16 fcf, const addr_t *dst, u16 pan, u8 chan, u16 assigned, u8 kind,
+static uint8_t realignSend(uint16_t fcf, const addr_t *dst, uint16_t pan, uint8_t chan, uint16_t assigned, uint8_t kind,
 		      zb_buf_t *buf)
 {
-	u8 p[8];
+	uint8_t p[8];
 
 	p[0] = MAC_CMD_COORDINATOR_REALIGNMENT;
 	zbi_put16(p + 1, pan);
@@ -229,7 +229,7 @@ static u8 realignSend(u16 fcf, const addr_t *dst, u16 pan, u8 chan, u16 assigned
 }
 #endif
 
-static void reqReply(u8 kind, zb_buf_t *buf, u8 status);
+static void reqReply(uint8_t kind, zb_buf_t *buf, uint8_t status);
 
 /* ---- MLME-START ------------------------------------------------------------ */
 
@@ -240,7 +240,7 @@ static void startApply(const zb_mac_mlme_start_req_t *r)
 	g_zbMacPib.superframeOrder = (r->beaconOrder == 15) ? 15 : r->superframeOrder;
 	g_zbMacPib.panId = r->panId;
 	g_zbMacPib.phyPageCur = r->channelPage;
-	tl_zbMacChannelSet(r->logicalChannel);
+	zb_MacChannelSet(r->logicalChannel);
 	g_zbMacPib.associationPermit = 0; /* pib.md: MAC clears it at start */
 	mac_rxStateUpdate();
 }
@@ -251,14 +251,14 @@ static void startApply(const zb_mac_mlme_start_req_t *r)
  * was visited; the result is posted with the buffer of the request. */
 static void scanFinish(void)
 {
-	u8 st;
-	u8 size;
+	uint8_t st;
+	uint8_t size;
 	zb_buf_t *buf = g_scan.buf;
 
 	ev_unon_timer(&g_scanTimer);
 	g_scan.dwellDone = 0;
 	if (g_scan.cur != 0) {
-		tl_zbMacChannelSet(g_scan.prevChannel);
+		zb_MacChannelSet(g_scan.prevChannel);
 	}
 	g_scan.active = 0;
 	g_scan.buf = NULL;
@@ -281,10 +281,10 @@ static void scanFinish(void)
  * just tuned. Both are broadcast without acknowledgement. */
 static bool scanSendRequest(void)
 {
-	u8 cmd;
-	u8 kind;
-	u16 fcf;
-	u16 srcPan = 0;
+	uint8_t cmd;
+	uint8_t kind;
+	uint16_t fcf;
+	uint16_t srcPan = 0;
 
 	if (g_scan.type == ACTIVE_SCAN) {
 		fcf = 0x0803;
@@ -302,12 +302,12 @@ static bool scanSendRequest(void)
 
 static void scanStartDwell(void)
 {
-	u32 ms;
+	uint32_t ms;
 
 	if (g_scan.type == ORPHAN_SCAN) {
 		ms = respWaitMs();
 	} else {
-		ms = (((u32)1 << g_scan.duration) + 1u) * MLME_BASE_SF_US / 1000u;
+		ms = (((uint32_t)1 << g_scan.duration) + 1u) * MLME_BASE_SF_US / 1000u;
 	}
 	timerStart(&g_scanTimer, ms);
 }
@@ -356,8 +356,8 @@ static void scanRequestDone(void)
  * scan when none is left. */
 static void scanNext(void)
 {
-	u8 ch;
-	u32 bit;
+	uint8_t ch;
+	uint32_t bit;
 
 	/* The channel is not changed under a frame and its acknowledgement. */
 	if (mac_txInFlight() && g_scan.switchTries < SCAN_SWITCH_TRIES) {
@@ -372,16 +372,16 @@ static void scanNext(void)
 		scanFinish();
 		return;
 	}
-	for (ch = TL_ZB_MAC_CHANNEL_START; ch <= TL_ZB_MAC_CHANNEL_STOP; ch++) {
-		if (g_scan.remain & ((u32)1 << ch)) {
+	for (ch = ZB_MAC_CHANNEL_START; ch <= ZB_MAC_CHANNEL_STOP; ch++) {
+		if (g_scan.remain & ((uint32_t)1 << ch)) {
 			break;
 		}
 	}
-	bit = (u32)1 << ch;
+	bit = (uint32_t)1 << ch;
 	g_scan.remain &= ~bit;
 	g_scan.cur = ch;
 
-	tl_zbMacChannelSet(ch);
+	zb_MacChannelSet(ch);
 	if (g_scan.type == ED_SCAN) {
 		rf_startEDScan();
 		scanStartDwell();
@@ -394,7 +394,7 @@ static void scanNext(void)
 /* End of the dwell on one channel. */
 static void scanDwellEnd(void)
 {
-	u8 e;
+	uint8_t e;
 
 	if (g_scan.switchPending) {
 		scanNext();
@@ -430,12 +430,12 @@ static void scanDwellEnd(void)
 void mac_scanReq(zb_buf_t *buf)
 {
 	zb_mac_mlme_scan_req_t *r = (zb_mac_mlme_scan_req_t *)buf;
-	u32 chans = r->scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
-	u8 type = r->scanType;
-	u8 dur = r->scanDuration;
-	u8 page = r->channelPage;
+	uint32_t chans = r->scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
+	uint8_t type = r->scanType;
+	uint8_t dur = r->scanDuration;
+	uint8_t page = r->channelPage;
 
-	u8 st = MAC_SUCCESS;
+	uint8_t st = MAC_SUCCESS;
 
 	if (dur > 7 || (type != ED_SCAN && type != ACTIVE_SCAN && type != ORPHAN_SCAN)) {
 		st = MAC_STA_INVALID_PARAMETER;
@@ -485,9 +485,9 @@ bool mac_mlmeScanning(void)
 void mac_startReq(zb_buf_t *buf)
 {
 	zb_mac_mlme_start_req_t *r = (zb_mac_mlme_start_req_t *)buf;
-	u8 bo = r->beaconOrder;
-	u8 so = r->superframeOrder;
-	u8 st = MAC_SUCCESS;
+	uint8_t bo = r->beaconOrder;
+	uint8_t so = r->superframeOrder;
+	uint8_t st = MAC_SUCCESS;
 
 	if (bo > 15 || (so > bo && so != 15) || g_zbNwkCtx.joined_pro) {
 		st = MAC_STA_INVALID_PARAMETER;
@@ -525,7 +525,7 @@ void mac_resetReq(zb_buf_t *buf)
 
 /* ---- association, child side ----------------------------------------------- */
 
-static void assocFinish(u8 status, u16 shortA, const u8 *parent)
+static void assocFinish(uint8_t status, uint16_t shortA, const uint8_t *parent)
 {
 	zb_buf_t *buf = g_assoc.buf;
 
@@ -538,14 +538,14 @@ static void assocFinish(u8 status, u16 shortA, const u8 *parent)
 	assocConfirm(buf, status, parent, shortA);
 }
 
-static void assocFail(u8 status)
+static void assocFail(uint8_t status)
 {
 	assocFinish(status, MAC_SHORT_ADDR_NONE, NULL);
 }
 
-static u8 assocReqSend(zb_buf_t *buf, u16 pan, const addr_t *coord, u8 cap)
+static uint8_t assocReqSend(zb_buf_t *buf, uint16_t pan, const addr_t *coord, uint8_t cap)
 {
-	u8 p[2];
+	uint8_t p[2];
 
 	/* Parent address short: 0xC823; extended: 0xCC23 (mac.md 3.3). */
 	p[0] = MAC_CMD_ASSOCIATION_REQUEST;
@@ -555,9 +555,9 @@ static u8 assocReqSend(zb_buf_t *buf, u16 pan, const addr_t *coord, u8 cap)
 }
 
 /* Data request of a joining device, extended source (mac.md 9.1). */
-static u8 assocPollSend(void)
+static uint8_t assocPollSend(void)
 {
-	u8 cmd = MAC_CMD_DATA_REQUEST;
+	uint8_t cmd = MAC_CMD_DATA_REQUEST;
 
 	return mac_cmdSend(g_assoc.coord.addrMode == ZB_ADDR_64BIT_DEV ? 0xCC63 : 0xC863,
 			   g_zbMacPib.panId, 0, &g_assoc.coord, &cmd, 1, MAC_TXK_ASSOC_POLL, NULL);
@@ -581,11 +581,11 @@ static void assocTimeout(void)
 void mac_assocReq(zb_buf_t *buf)
 {
 	zb_mlme_associate_req_t *r = (zb_mlme_associate_req_t *)buf;
-	u8 chan = r->logicalChannel;
-	u16 pan = r->coordPanId;
+	uint8_t chan = r->logicalChannel;
+	uint16_t pan = r->coordPanId;
 	addr_t coord = r->coordAddress;
-	u8 cap;
-	u8 st = MAC_SUCCESS;
+	uint8_t cap;
+	uint8_t st = MAC_SUCCESS;
 
 	memcpy(&cap, &r->capbilityInfo, 1);
 
@@ -599,7 +599,7 @@ void mac_assocReq(zb_buf_t *buf)
 		goto reject;
 	}
 
-	tl_zbMacChannelSet(chan);
+	zb_MacChannelSet(chan);
 	if (assocReqSend(buf, pan, &coord, cap) != MAC_SUCCESS) {
 		st = MAC_STA_TX_ACTIVE;
 		goto reject;
@@ -629,8 +629,8 @@ bool mac_mlmeAssocAwaitingData(void)
  * while a request is outstanding. */
 void mac_rxAssocRsp(mac_rxFrame_t *rx)
 {
-	u16 shortA;
-	u8 status;
+	uint16_t shortA;
+	uint8_t status;
 
 	if (g_assoc.state == AS_IDLE || rx->payloadLen < 4 ||
 	    rx->hdr.srcMode != ZB_ADDR_64BIT_DEV) {
@@ -660,7 +660,7 @@ void mac_rxAssocReq(mac_rxFrame_t *rx)
 #if MLME_PARENT
 	/* Built in place: the handler has its own copy of the header. */
 	zb_mlme_associate_ind_t *ind = (zb_mlme_associate_ind_t *)rx->buf;
-	u8 cap;
+	uint8_t cap;
 
 	if (rx->payloadLen < 2 || rx->hdr.srcMode != ZB_ADDR_64BIT_DEV) {
 		zb_buf_free(rx->buf);
@@ -688,13 +688,13 @@ void mac_assocRsp(zb_buf_t *buf)
 {
 #if MLME_PARENT
 	zb_mlme_associate_resp_t *r = (zb_mlme_associate_resp_t *)buf;
-	u16 shortA;
-	u8 status;
+	uint16_t shortA;
+	uint8_t status;
 	addr_t child;
 	mac_txFrame_t f;
-	u8 frame[MAC_MAX_HDR_LEN + 4];
-	u8 len;
-	u8 st;
+	uint8_t frame[MAC_MAX_HDR_LEN + 4];
+	uint8_t len;
+	uint8_t st;
 
 	if (g_zbNwkCtx.joined_pro) {
 		zb_buf_free(buf);
@@ -747,8 +747,8 @@ void mac_orphanRsp(zb_buf_t *buf)
 #if MLME_PARENT
 	mac_mlme_orphan_resp_t *r = (mac_mlme_orphan_resp_t *)buf;
 	addr_t orphan;
-	u16 shortA = r->shortAddr;
-	u8 st;
+	uint16_t shortA = r->shortAddr;
+	uint8_t st;
 
 	if (!r->associated) {
 		zb_buf_free(buf);
@@ -769,12 +769,12 @@ void mac_orphanRsp(zb_buf_t *buf)
  * realignment that does not match (mac.md 12.1). */
 void mac_rxRealign(mac_rxFrame_t *rx)
 {
-	const u8 *p = rx->payload;
+	const uint8_t *p = rx->payload;
 
 	if (g_scan.active && g_scan.type == ORPHAN_SCAN && !g_scan.found && rx->payloadLen >= 8) {
-		u16 pan = zbi_get16(p + 1);
-		u16 sender = zbi_get16(p + 3);
-		u16 assigned = zbi_get16(p + 6);
+		uint16_t pan = zbi_get16(p + 1);
+		uint16_t sender = zbi_get16(p + 3);
+		uint16_t assigned = zbi_get16(p + 6);
 
 		if (pan == g_zbMacPib.panId && p[5] == g_scan.cur &&
 		    assigned == g_zbMacPib.shortAddress) {
@@ -795,9 +795,9 @@ void mac_rxPanConflict(mac_rxFrame_t *rx)
 {
 #if defined(ZB_COORDINATOR_ROLE)
 	zb_mlme_sync_loss_ind_t *s = (zb_mlme_sync_loss_ind_t *)rx->buf;
-	u16 pan = g_zbMacPib.panId;
-	u8 chan = g_zbMacCtx.curChannel;
-	u8 page = g_zbMacPib.phyPageCur;
+	uint16_t pan = g_zbMacPib.panId;
+	uint8_t chan = g_zbMacCtx.curChannel;
+	uint8_t page = g_zbMacPib.phyPageCur;
 
 	s->panId = pan;
 	s->reason = ZB_SYNC_LOSS_REASON_PAN_ID_CONFLICT;
@@ -814,14 +814,14 @@ void mac_rxPanConflict(mac_rxFrame_t *rx)
 void mac_disassocReq(zb_buf_t *buf)
 {
 	zb_mlme_disassociate_req_t *r = (zb_mlme_disassociate_req_t *)buf;
-	u16 pan = r->devPanId;
+	uint16_t pan = r->devPanId;
 	addr_t dev = r->devAddr;
-	u8 reason = r->disassociateReason;
-	u8 indirect = r->txIndirect;
-	u8 ok = (pan == g_zbMacPib.panId);
-	u16 fcf;
-	u8 p[2];
-	u8 st;
+	uint8_t reason = r->disassociateReason;
+	uint8_t indirect = r->txIndirect;
+	uint8_t ok = (pan == g_zbMacPib.panId);
+	uint16_t fcf;
+	uint8_t p[2];
+	uint8_t st;
 
 	if (dev.addrMode != ZB_ADDR_16BIT_DEV_OR_BROADCAST && dev.addrMode != ZB_ADDR_64BIT_DEV) {
 		ok = 0;
@@ -849,9 +849,9 @@ void mac_disassocReq(zb_buf_t *buf)
 #if defined(ZB_COORDINATOR_ROLE)
 	if (indirect) {
 		mac_txFrame_t f;
-		u8 frame[MAC_MAX_HDR_LEN + 2];
-		u8 addr[sizeof(addrExt_t)];
-		u8 len;
+		uint8_t frame[MAC_MAX_HDR_LEN + 2];
+		uint8_t addr[sizeof(addrExt_t)];
+		uint8_t len;
 
 		len = mac_hdrWrite(frame, fcf, ZB_MAC_DSN(), g_zbMacPib.panId, 0, &dev);
 		ZB_INC_MAC_DSN();
@@ -891,7 +891,7 @@ void mac_rxDisassoc(mac_rxFrame_t *rx)
 		return;
 	}
 	{
-		u8 reason = rx->payload[1];
+		uint8_t reason = rx->payload[1];
 
 		memset(ind, 0, sizeof(*ind));
 		memcpy(ind->devAddress, rx->hdr.src.extAddr, sizeof(addrExt_t));
@@ -904,14 +904,14 @@ void mac_rxDisassoc(mac_rxFrame_t *rx)
 
 /* What the request in buf asked for has ended: turns it into the confirm or
  * the MLME-COMM-STATUS.indication. The request is read before it is written. */
-static void reqReply(u8 kind, zb_buf_t *buf, u8 status)
+static void reqReply(uint8_t kind, zb_buf_t *buf, uint8_t status)
 {
 	addr_t dev;
 
 	if (kind == MAC_TXK_DISASSOC) {
 		zb_mlme_disassociate_req_t *r = (zb_mlme_disassociate_req_t *)buf;
 		zb_mlme_disassociate_conf_t *c = (zb_mlme_disassociate_conf_t *)buf;
-		u16 pan = r->devPanId;
+		uint16_t pan = r->devPanId;
 
 		dev = r->devAddr;
 		c->devPanId = pan;
@@ -934,12 +934,12 @@ static void reqReply(u8 kind, zb_buf_t *buf, u8 status)
 #endif
 }
 
-static int txOk(u8 status)
+static int txOk(uint8_t status)
 {
 	return status == MAC_SUCCESS || status == MAC_STA_FRAME_PENDING;
 }
 
-void mac_mlmeTxDone(const mac_txFrame_t *f, u8 status)
+void mac_mlmeTxDone(const mac_txFrame_t *f, uint8_t status)
 {
 	switch (f->kind) {
 	case MAC_TXK_BEACON_REQ:

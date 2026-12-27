@@ -44,8 +44,8 @@ typedef enum {
 static bool routerPost(void);
 #endif
 
-static u8 proc;           /* mgr_proc_t */
-static u8 inFlight;       /* INFL_* */
+static uint8_t proc;           /* mgr_proc_t */
+static uint8_t inFlight;       /* INFL_* */
 static bool procRejoined; /* the start is a rejoin or direct join */
 static bool tcRejoin;     /* a Trust Center rejoin runs */
 
@@ -54,22 +54,22 @@ static bool tcRejoin;     /* a Trust Center rejoin runs */
 static ev_timer_event_t *mgrTmr;
 
 static struct {
-	u32 chans;
+	uint32_t chans;
 	nwkDiscoveryUserCb_t cb;
-	u16 spacing; /* ms between scans */
+	uint16_t spacing; /* ms between scans */
 	bool active;
-	u8 dur;
-	u8 left; /* scans not yet started */
+	uint8_t dur;
+	uint8_t left; /* scans not yet started */
 } _attribute_aligned_(4) disc;
 
 static struct {
-	u32 mask;
-	u32 n;      /* backoff multiplier */
-	u16 period; /* seconds between the attempts of a fast phase */
-	u8 dur;
-	u8 fastLeft;   /* attempts left in the fast phase */
-	u8 k;          /* backoffs done in the current cycle */
-	u8 lastStatus; /* status of the last attempt */
+	uint32_t mask;
+	uint32_t n;      /* backoff multiplier */
+	uint16_t period; /* seconds between the attempts of a fast phase */
+	uint8_t dur;
+	uint8_t fastLeft;   /* attempts left in the fast phase */
+	uint8_t k;          /* backoffs done in the current cycle */
+	uint8_t lastStatus; /* status of the last attempt */
 	bool endPending;
 	bool waiting; /* in a backoff wait: the manager takes other requests */
 } _attribute_aligned_(4) rb;
@@ -89,9 +89,9 @@ static bool busy(void)
 	       disc.active;
 }
 
-static bool isZeroExt(const u8 *a)
+static bool isZeroExt(const uint8_t *a)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < sizeof(extPANId_t); i++) {
 		if (a[i] != 0) {
@@ -103,7 +103,7 @@ static bool isZeroExt(const u8 *a)
 
 /* The extended PAN id of a join or rejoin: aps_use_ext_panid if non-zero,
  * else the NIB value; NULL when both are zero. */
-static const u8 *rejoinExtPan(void)
+static const uint8_t *rejoinExtPan(void)
 {
 	if (!isZeroExt(aps_ib.aps_use_ext_panid)) {
 		return aps_ib.aps_use_ext_panid;
@@ -119,7 +119,7 @@ static void tmStop(void)
 	zbi_timerStop(&mgrTmr);
 }
 
-static void tmStart(ev_timer_callback_t cb, u32 ms)
+static void tmStart(ev_timer_callback_t cb, uint32_t ms)
 {
 	zbi_timerStart(&mgrTmr, cb, ms);
 }
@@ -132,27 +132,27 @@ static void rbStop(void)
 	rb.waiting = FALSE;
 }
 
-static void rbArm(ev_timer_callback_t cb, u32 ms)
+static void rbArm(ev_timer_callback_t cb, uint32_t ms)
 {
 	rbOwed = zbi_timerStart(&rbTmr, cb, ms) ? NULL : cb;
 }
 
 /* A request is accepted: it ends a back off that waits. */
-static void procSet(u8 p)
+static void procSet(uint8_t p)
 {
 	rbStop();
 	proc = p;
 }
 
 /* Hand an NLME request to NWK. The buffer stays the caller's on FALSE. */
-static bool nwkPost(zb_buf_t *buf, u8 primitive)
+static bool nwkPost(zb_buf_t *buf, uint8_t primitive)
 {
-	return tl_zbPrimitivePost(TL_Q_HIGH2NWK, primitive, buf) == ZB_RET_OK;
+	return zb_PrimitivePost(ZB_Q_HIGH2NWK, primitive, buf) == ZB_RET_OK;
 }
 
 #if ZB_ROUTER_ROLE
 /* The one status octet of a router-role confirm. */
-static u8 cnfStatus(void *buf)
+static uint8_t cnfStatus(void *buf)
 {
 	return ((zb_buf_t *)buf)->buf[0];
 }
@@ -160,7 +160,7 @@ static u8 cnfStatus(void *buf)
 
 /* ---- start confirm ----------------------------------------------------- */
 
-static void startDone(u8 status);
+static void startDone(uint8_t status);
 
 /* Network key wait ends without the key (zdo.md 4.8). */
 static int keyCb(void *data)
@@ -168,8 +168,8 @@ static int keyCb(void *data)
 	(void)data;
 	tmStop();
 	if (proc == PROC_KEYWAIT) {
-		tl_zbNwkAddrMapInit();
-		tl_zbNeighborTableInit();
+		zb_NwkAddrMapInit();
+		zb_NeighborTableInit();
 		startDone(ZDO_NOT_AUTHORIZED);
 	}
 	return -1;
@@ -177,7 +177,7 @@ static int keyCb(void *data)
 
 /* The result of a start procedure (zdo.md 4.8). Ends the procedure: exactly
  * one call of the application callback. */
-static void startDone(u8 status)
+static void startDone(uint8_t status)
 {
 	zdo_start_device_confirm_t cnf;
 	bool factoryNew = is_device_factory_new() != 0;
@@ -199,7 +199,7 @@ static void startDone(u8 status)
 	procRejoined = FALSE;
 
 	ZB_SET_USER_STATE(NLME_IDLE);
-	tl_zbAdditionNeighborReset();
+	zb_AdditionNeighborReset();
 
 	memset(&cnf, 0, sizeof cnf);
 	cnf.status = status;
@@ -219,14 +219,14 @@ static void startDone(u8 status)
 			memcpy(ss_ib.trust_center_address, NIB_IEEE_ADDRESS(),
 			       sizeof ss_ib.trust_center_address);
 		}
-		tl_zbNwkLinkStatusStart();
+		zb_NwkLinkStatusStart();
 #else
 		aps_ib.aps_authenticated = 1;
 		aps_ib.aps_use_insecure_join = 0;
 		if (factoryNew || rejoined) {
 			zdo_devAnnounce();
 		}
-		tl_zbNwkLinkStatusStart();
+		zb_NwkLinkStatusStart();
 #endif
 	} else {
 		g_zbNwkCtx.joined = 0;
@@ -238,7 +238,7 @@ static void startDone(u8 status)
 		zdo_pollStop();
 		keepaliveMsgSendStop();
 #else
-		tl_zbNwkLinkStatusStop();
+		zb_NwkLinkStatusStop();
 #endif
 	}
 	(void)rejoined;
@@ -290,7 +290,7 @@ static void joinOk(bool assoc, bool direct)
 
 /* ---- NLME-JOIN requests ------------------------------------------------- */
 
-static bool joinPost(u8 method, u32 chans, u8 dur, const u8 *extPan, bool secure)
+static bool joinPost(uint8_t method, uint32_t chans, uint8_t dur, const uint8_t *extPan, bool secure)
 {
 	nlme_join_req_t req;
 
@@ -302,7 +302,7 @@ static bool joinPost(u8 method, u32 chans, u8 dur, const u8 *extPan, bool secure
 	req.scanChannels = chans;
 	req.rejoinNwk = method;
 	req.scanDuration = dur;
-	*(u8 *)&g_zbNIB.capabilityInfo = af_nodeMacCapabilityGet();
+	*(uint8_t *)&g_zbNIB.capabilityInfo = af_nodeMacCapabilityGet();
 	req.capabilityInfo = g_zbNIB.capabilityInfo;
 	req.securityEnabled = secure;
 	if (zbi_nwkRequest(NWK_NLME_JOIN_REQ, &req, sizeof req) != ZDO_SUCCESS) {
@@ -369,7 +369,7 @@ void zdo_nlmeDiscoveryCnf(void *buf)
 
 zdo_status_t zdo_nwkDiscoveryStart(nlme_nwkDisc_req_t *pReq, nwkDiscoveryUserCb_t cb)
 {
-	u32 chans;
+	uint32_t chans;
 
 	if (pReq == NULL || busy()) {
 		return ZDO_INVALID_REQUEST;
@@ -383,7 +383,7 @@ zdo_status_t zdo_nwkDiscoveryStart(nlme_nwkDisc_req_t *pReq, nwkDiscoveryUserCb_
 		return ZDO_NOT_PERMITTED;
 	}
 
-	tl_zbAdditionNeighborReset();
+	zb_AdditionNeighborReset();
 	disc.active = TRUE;
 	disc.chans = chans;
 	disc.dur = pReq->scanDuration;
@@ -468,7 +468,7 @@ static bool routerPost(void)
 void zdo_nlmeFormationCnf(void *buf)
 {
 	zb_buf_t *b = buf;
-	u8 status = cnfStatus(buf);
+	uint8_t status = cnfStatus(buf);
 
 	inFlight &= ~INFL_FORM;
 	if (proc != PROC_FORM) {
@@ -490,7 +490,7 @@ void zdo_nlmeFormationCnf(void *buf)
 void zdo_nlmeStartRouterCnf(void *buf)
 {
 	zb_buf_t *b = buf;
-	u8 status = cnfStatus(buf);
+	uint8_t status = cnfStatus(buf);
 
 	inFlight &= ~INFL_ROUTER;
 	if (proc == PROC_ROUTER) {
@@ -517,13 +517,13 @@ void zdo_nlmeStartRouterCnf(void *buf)
 }
 #endif /* ZB_ROUTER_ROLE */
 
-zdo_status_t zdo_nwkFormationStart(u32 scanChannels, u8 scanDuration)
+zdo_status_t zdo_nwkFormationStart(uint32_t scanChannels, uint8_t scanDuration)
 {
 #if ZB_ROUTER_ROLE
 	zb_buf_t *buf;
 	nlme_nwkFormation_req_t req;
-	u32 chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
-	u16 addr = 0;
+	uint32_t chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
+	uint16_t addr = 0;
 	bool distributed;
 
 	if (busy() || chans == 0 || scanDuration > MGR_MAX_SCAN_DURATION) {
@@ -535,7 +535,7 @@ zdo_status_t zdo_nwkFormationStart(u32 scanChannels, u8 scanDuration)
 	distributed = TRUE;
 	addr = g_zbNIB.nwkAddr;
 	if (addr == ZBI_ADDR_UNASSIGNED) {
-		addr = (u16)(1u + zb_random() % 0xfff6u); /* 1 .. 0xfff6 */
+		addr = (uint16_t)(1u + zb_random() % 0xfff6u); /* 1 .. 0xfff6 */
 	} else if (addr == 0 || !ZBI_IS_UNICAST(addr)) {
 		return ZDO_NOT_SUPPORTED;
 	}
@@ -547,8 +547,8 @@ zdo_status_t zdo_nwkFormationStart(u32 scanChannels, u8 scanDuration)
 	if (!isZeroExt(aps_ib.aps_use_ext_panid)) {
 		memcpy(g_zbNIB.extPANId, aps_ib.aps_use_ext_panid, sizeof g_zbNIB.extPANId);
 	}
-	*(u8 *)&g_zbNIB.capabilityInfo = af_nodeMacCapabilityGet();
-	tl_zbAdditionNeighborReset();
+	*(uint8_t *)&g_zbNIB.capabilityInfo = af_nodeMacCapabilityGet();
+	zb_AdditionNeighborReset();
 
 	memset(&req, 0, sizeof req);
 	req.scanChannels = chans;
@@ -640,11 +640,11 @@ zdo_status_t zdo_nwkAssocJoinStart(void)
 	return ZDO_SUCCESS;
 }
 
-zdo_status_t zdo_nwkRejoinStart(u32 scanChannels, u8 scanDuration)
+zdo_status_t zdo_nwkRejoinStart(uint32_t scanChannels, uint8_t scanDuration)
 {
-	u32 chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
+	uint32_t chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
 	bool wasJoined = g_zbNwkCtx.joined;
-	const u8 *extPan;
+	const uint8_t *extPan;
 
 	if (busy() || chans == 0 || scanDuration > MGR_MAX_SCAN_DURATION) {
 		return ZDO_INVALID_REQUEST;
@@ -664,11 +664,11 @@ zdo_status_t zdo_nwkRejoinStart(u32 scanChannels, u8 scanDuration)
 	return ZDO_SUCCESS;
 }
 
-zdo_status_t zdo_nwkDirectJoinStart(u32 scanChannels, u8 scanDuration)
+zdo_status_t zdo_nwkDirectJoinStart(uint32_t scanChannels, uint8_t scanDuration)
 {
-	u32 chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
+	uint32_t chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
 	bool wasJoined = g_zbNwkCtx.joined;
-	const u8 *extPan;
+	const uint8_t *extPan;
 
 	if (busy() || chans == 0 || scanDuration > MGR_MAX_SCAN_DURATION) {
 		return ZDO_INVALID_REQUEST;
@@ -716,7 +716,7 @@ static void rbAttempt(void)
 	}
 	rb.fastLeft--;
 	if (rb.fastLeft > 0) {
-		rbArm(rbAttemptCb, (u32)rb.period * 1000u);
+		rbArm(rbAttemptCb, (uint32_t)rb.period * 1000u);
 		return;
 	}
 	if (rb.period == 0) {
@@ -724,15 +724,15 @@ static void rbAttempt(void)
 		rbPhaseEnd();
 		return;
 	}
-	rbArm(rbPhaseCb, (u32)rb.period * 1000u);
+	rbArm(rbPhaseCb, (uint32_t)rb.period * 1000u);
 }
 
 /* End of a fast phase: the backoff wait or the end of the procedure. */
 static void rbPhaseEnd(void)
 {
-	u32 base = zdo_af_get_rejoin_backoff_time();
-	u32 wait;
-	u32 iteration = zdo_af_get_rejoin_backoff_iteration();
+	uint32_t base = zdo_af_get_rejoin_backoff_time();
+	uint32_t wait;
+	uint32_t iteration = zdo_af_get_rejoin_backoff_iteration();
 
 	if (base == 0) {
 		rbEnd();
@@ -755,7 +755,7 @@ static void rbPhaseEnd(void)
 
 static void rbFastStart(void)
 {
-	u8 times = zdo_af_get_rejoin_times();
+	uint8_t times = zdo_af_get_rejoin_times();
 
 	rb.fastLeft = (times == 0) ? 1 : times;
 	rb.period = zdo_af_get_rejoin_duration();
@@ -790,10 +790,10 @@ static int rbBackoffCb(void *data)
 	return -1;
 }
 
-zdo_status_t zdo_nwkRejoinWithBackOff(u32 scanChannels, u8 scanDuration)
+zdo_status_t zdo_nwkRejoinWithBackOff(uint32_t scanChannels, uint8_t scanDuration)
 {
-	u32 chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
-	u32 jitter;
+	uint32_t chans = scanChannels & ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
+	uint32_t jitter;
 
 	if (proc == PROC_BACKOFF || busy() || chans == 0 || scanDuration > MGR_MAX_SCAN_DURATION) {
 		return ZDO_INVALID_REQUEST;
@@ -910,16 +910,16 @@ void zdo_nlmeJoinInd(void *buf)
 	zb_buf_t *b = buf;
 	nlme_join_ind_t ind;
 	ss_joinInfo_t info;
-	u16 ref = 0;
+	uint16_t ref = 0;
 
 	memcpy(&ind, b->buf, sizeof ind);
 	zb_buf_free(b);
-	if (tl_zbNwkAddrMapAdd(ind.nwkAddr, ind.extAddr, &ref) != NWK_STATUS_SUCCESS) {
+	if (zb_NwkAddrMapAdd(ind.nwkAddr, ind.extAddr, &ref) != NWK_STATUS_SUCCESS) {
 		return;
 	}
 	memcpy(info.extAddr, ind.extAddr, sizeof info.extAddr);
 	info.shortAddr = ind.nwkAddr;
-	info.capability = *(u8 *)&ind.capabilityInfo;
+	info.capability = *(uint8_t *)&ind.capabilityInfo;
 	info.method = ind.rejoinNwk;
 	info.secureRejoin = ind.secureRejoin;
 	ss_deviceJoined(&info);

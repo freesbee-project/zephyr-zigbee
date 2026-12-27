@@ -13,7 +13,7 @@
 
 /* Set the distributed and Trust Center link keys (bdb.md 3). The key type of
  * the Trust Center link is taken only for a factory-new device. */
-void bdb_linkKeyCfg(bdb_commissionSetting_t *setting, u8 isFactoryNew)
+void bdb_linkKeyCfg(bdb_commissionSetting_t *setting, uint8_t isFactoryNew)
 {
 	if (setting == NULL) {
 		return;
@@ -26,7 +26,7 @@ void bdb_linkKeyCfg(bdb_commissionSetting_t *setting, u8 isFactoryNew)
 }
 
 /* Touchlink set-up. Nothing happens when touchlink is disabled. */
-void bdb_touchLinkPreCfg(u8 endpoint, bdb_commissionSetting_t *settings,
+void bdb_touchLinkPreCfg(uint8_t endpoint, bdb_commissionSetting_t *settings,
 			 const zcl_touchlinkAppCallbacks_t *callbacks)
 {
 	if (settings == NULL || !settings->touchlinkEnable) {
@@ -42,14 +42,14 @@ void bdb_touchLinkPreCfg(u8 endpoint, bdb_commissionSetting_t *settings,
 }
 
 /* Channel mask and scan duration used by later library-initiated rejoins. */
-void bdb_scanCfg(u32 mask, u8 duration)
+void bdb_scanCfg(uint32_t mask, uint8_t duration)
 {
 	aps_ib.aps_channel_mask = mask;
 	zdo_cfg_attributes.config_nwk_scan_duration = duration;
 }
 
 /* Prepare an idle device (bdb.md 3). */
-void bdb_factoryNewDevCfg(u8 touchlinkEnable, u8 touchlinkChannel)
+void bdb_factoryNewDevCfg(uint8_t touchlinkEnable, uint8_t touchlinkChannel)
 {
 	memset(aps_ib.aps_use_ext_panid, 0, sizeof aps_ib.aps_use_ext_panid);
 	g_zbNIB.panId = g_zbMacPib.panId;
@@ -58,7 +58,7 @@ void bdb_factoryNewDevCfg(u8 touchlinkEnable, u8 touchlinkChannel)
 	ss_ib.tcPolicy.allowTCLKrequest = 1;
 #endif
 	if (touchlinkEnable) {
-		tl_zbMacChannelSet(touchlinkChannel);
+		zb_MacChannelSet(touchlinkChannel);
 		rf_setTrxState(RF_STATE_RX);
 	}
 }
@@ -71,9 +71,9 @@ void bdb_factoryNewDevCfg(u8 touchlinkEnable, u8 touchlinkChannel)
 #define SS_UPDATE_FRAMECOUNT_THRES 1024
 #endif
 
-void bdb_outgoingFrameCountUpdate(u8 repower)
+void bdb_outgoingFrameCountUpdate(uint8_t repower)
 {
-	u32 cnt;
+	uint32_t cnt;
 
 	if (repower == 0) {
 		ss_ib.outgoingFrameCounter = drv_pm_deepSleep_frameCnt_get();
@@ -116,10 +116,10 @@ void bdb_coordinatorStart(void)
 /* End device start (all roles). repower 0: nothing is sent; the device is
  * joined and authenticated and polling is restarted by the application.
  * repower 1: secured rejoin on the current channel. */
-void bdb_endDeviceStart(u8 repower)
+void bdb_endDeviceStart(uint8_t repower)
 {
-	u8 ch = g_zbMacPib.phyChannelCur;
-	u32 mask;
+	uint8_t ch = g_zbMacPib.phyChannelCur;
+	uint32_t mask;
 
 	zb_rejoinSecModeSet(REJOIN_SECURITY);
 	if (repower == 0) {
@@ -128,8 +128,8 @@ void bdb_endDeviceStart(u8 repower)
 		BDB_STATE_SET(BDB_STATE_IDLE);
 		return;
 	}
-	mask = (ch >= TL_ZB_MAC_CHANNEL_START && ch <= TL_ZB_MAC_CHANNEL_STOP)
-		       ? ((u32)1 << ch)
+	mask = (ch >= ZB_MAC_CHANNEL_START && ch <= ZB_MAC_CHANNEL_STOP)
+		       ? ((uint32_t)1 << ch)
 		       : ZB_TRANSCEIVER_ALL_CHANNELS_MASK;
 	(void)zb_rejoinReq(mask, g_bdbAttrs.scanDuration);
 }

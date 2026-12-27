@@ -21,8 +21,8 @@
 #define LEAVE_SLOTS 4
 
 typedef struct {
-	u16 dst;
-	u8 ext[EXT_ADDR_LEN];
+	uint16_t dst;
+	uint8_t ext[EXT_ADDR_LEN];
 	bool rejoin;
 	bool used;
 } _attribute_aligned_(4) leaveSlot_t;
@@ -33,7 +33,7 @@ typedef struct {
 static leaveSlot_t *leaveSlots;
 
 /* Returns the index of the new slot, or -1 when there is none. */
-static int leaveSlotPush(u16 dst, const u8 *ext, bool rejoin)
+static int leaveSlotPush(uint16_t dst, const uint8_t *ext, bool rejoin)
 {
 	int i;
 
@@ -66,12 +66,12 @@ static void leaveSlotDrop(int idx)
 			return;
 		}
 	}
-	(void)ev_buf_free((u8 *)leaveSlots);
+	(void)ev_buf_free((uint8_t *)leaveSlots);
 	leaveSlots = NULL;
 }
 
 /* Takes the oldest slot for dst; FALSE when there is none. */
-static bool leaveSlotPop(u16 dst, leaveSlot_t *out)
+static bool leaveSlotPop(uint16_t dst, leaveSlot_t *out)
 {
 	int i;
 
@@ -90,7 +90,7 @@ static bool leaveSlotPop(u16 dst, leaveSlot_t *out)
 
 /* NLME-LEAVE.confirm in buf, which ZDO takes over. hdr.leaveRejoin carries
  * the rejoin flag of the request. */
-static void leaveConfirm(zb_buf_t *buf, const u8 *ext, u8 status, bool rejoin)
+static void leaveConfirm(zb_buf_t *buf, const uint8_t *ext, uint8_t status, bool rejoin)
 {
 	nlme_leave_cnf_t cnf;
 
@@ -98,16 +98,16 @@ static void leaveConfirm(zb_buf_t *buf, const u8 *ext, u8 status, bool rejoin)
 	cnf.status = status;
 	memcpy(buf->buf, &cnf, sizeof cnf);
 	buf->hdr.leaveRejoin = rejoin ? 1 : 0;
-	TL_SCHEDULE_TASK(zdo_nlmeLeaveCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeLeaveCnf, buf);
 }
 
 /* Leave command with request 0 from this device to the broadcast address
  * (own leave). Remove children is always 0 (nwk-join.md 8.1). Returns the
  * status to report when the command was not sent; NWK_STATUS_SUCCESS when it
  * was, and the confirm follows the transmission. */
-static u8 leaveOwnStart(bool rejoin)
+static uint8_t leaveOwnStart(bool rejoin)
 {
-	u8 zero[EXT_ADDR_LEN];
+	uint8_t zero[EXT_ADDR_LEN];
 	nwkCmd_t cmd;
 	nwk_frame_t f;
 	int idx;
@@ -135,7 +135,7 @@ static u8 leaveOwnStart(bool rejoin)
 
 /* Leave command with request 1 to a neighbour, indirect to a sleepy child.
  * Same return values as leaveOwnStart. */
-static u8 leaveRemoteStart(const u8 *devExt, u16 dst, bool rejoin, bool removeChildren)
+static uint8_t leaveRemoteStart(const uint8_t *devExt, uint16_t dst, bool rejoin, bool removeChildren)
 {
 	nwkCmd_t cmd;
 	nwk_frame_t f;
@@ -160,14 +160,14 @@ static u8 leaveRemoteStart(const u8 *devExt, u16 dst, bool rejoin, bool removeCh
 
 /* ---- NLME-LEAVE.request (nwk-join.md 8.1) ------------------------------ */
 
-void tl_zbNwkNlmeLeaveRequestHandler(void *arg)
+void zb_NwkNlmeLeaveRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_leave_req_t req __attribute__((aligned(4)));
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 zero[EXT_ADDR_LEN];
-	u16 dst;
-	u8 st;
+	zb_normal_neighbor_entry_t *e;
+	uint8_t zero[EXT_ADDR_LEN];
+	uint16_t dst;
+	uint8_t st;
 
 	nwk_load(&req, buf->buf, sizeof req);
 	memset(zero, 0, sizeof zero);
@@ -215,13 +215,13 @@ void tl_zbNwkNlmeLeaveRequestHandler(void *arg)
 
 void nwk_leaveCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	tl_zb_normal_neighbor_entry_t *e = NULL;
+	zb_normal_neighbor_entry_t *e = NULL;
 	bool request = cmd->leave.options.request != 0;
 	bool rejoin = cmd->leave.options.rejoin != 0;
 	bool removeChildren = cmd->leave.options.removeChildren != 0;
 	bool fromParent;
 	bool leave;
-	u8 ext[EXT_ADDR_LEN];
+	uint8_t ext[EXT_ADDR_LEN];
 	nlme_leave_ind_t ind;
 
 	if (g_zbNwkCtx.joined) {
@@ -272,12 +272,12 @@ void nwk_leaveCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 	memcpy(ind.deviceAddr, ext, EXT_ADDR_LEN);
 	ind.rejoin = rejoin;
 	memcpy(rx->buf->buf, &ind, sizeof ind);
-	TL_SCHEDULE_TASK(zdo_nlmeLeaveInd, rx->buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeLeaveInd, rx->buf);
 }
 
 /* ---- end of a leave command (nwk-frames.md 5.3) ------------------------ */
 
-void nwk_leaveDone(zb_buf_t *buf, u8 handle, u8 status, u16 nwkDst)
+void nwk_leaveDone(zb_buf_t *buf, uint8_t handle, uint8_t status, uint16_t nwkDst)
 {
 	leaveSlot_t s;
 

@@ -18,7 +18,7 @@
 #include "ev_buffer.h"
 
 #define NV_MOD     NV_MODULE_ADDRESS_TABLE
-#define NV_IDX_NUM ((u16)MODULE_IDX_NUM(NV_MODULE_ADDRESS_TABLE))
+#define NV_IDX_NUM ((uint16_t)MODULE_IDX_NUM(NV_MODULE_ADDRESS_TABLE))
 
 /* Record sizes (nwk-tables.md 4.1 to 4.3). */
 #define NB_REC_LEN   12 /* neighbour: short, extended, depth, flags */
@@ -33,24 +33,24 @@
 /* Bit 7 carries nothing: existing builds write 0, and it is ignored on read. */
 #define NB_FLAGS_MASK    0x7F
 
-typedef bool (*nvMatch_t)(const u8 *rec, const void *key);
+typedef bool (*nvMatch_t)(const uint8_t *rec, const void *key);
 
 /* ---- record layout ------------------------------------------------------ */
 
-static void nbPack(u8 *r, u16 shortAddr, const u8 *ext, u8 depth, u8 rxIdle, u8 devType, u8 rel)
+static void nbPack(uint8_t *r, uint16_t shortAddr, const uint8_t *ext, uint8_t depth, uint8_t rxIdle, uint8_t devType, uint8_t rel)
 {
 	zbi_put16(r, shortAddr);
 	memcpy(r + 2, ext, EXT_ADDR_LEN);
 	r[10] = depth;
-	r[11] = (u8)((rxIdle ? NB_FLAG_RX : 0) | ((devType & 0x07) << NB_DEVTYPE_SHIFT) |
+	r[11] = (uint8_t)((rxIdle ? NB_FLAG_RX : 0) | ((devType & 0x07) << NB_DEVTYPE_SHIFT) |
 		     ((rel & 0x07) << NB_REL_SHIFT));
 }
 
 /* Record of a neighbour table entry; rel is the relationship to store. */
-static void nbFromEntry(const tl_zb_normal_neighbor_entry_t *e, u8 rel, u8 *rec)
+static void nbFromEntry(const zb_normal_neighbor_entry_t *e, uint8_t rel, uint8_t *rec)
 {
 	addrExt_t ext;
-	u16 shortAddr = nwk_nbShort(e);
+	uint16_t shortAddr = nwk_nbShort(e);
 
 	nwk_nbExt(e, ext);
 	nbPack(rec, shortAddr, ext, e->depth, e->rxOnWhileIdle, e->deviceType, rel);
@@ -58,51 +58,51 @@ static void nbFromEntry(const tl_zb_normal_neighbor_entry_t *e, u8 rel, u8 *rec)
 
 /* ---- matchers: each gets a record read from NV and the key ------------- */
 
-static u8 nbRel(const u8 *rec)
+static uint8_t nbRel(const uint8_t *rec)
 {
 	return (rec[11] >> NB_REL_SHIFT) & 0x07;
 }
 
-static bool mNbIdentical(const u8 *rec, const void *key)
+static bool mNbIdentical(const uint8_t *rec, const void *key)
 {
-	const u8 *k = (const u8 *)key;
+	const uint8_t *k = (const uint8_t *)key;
 
 	return memcmp(rec, k, NB_REC_LEN - 1) == 0 && ((rec[11] ^ k[11]) & NB_FLAGS_MASK) == 0;
 }
 
 /* Shares the extended or the short address with the key record. */
-static bool mNbShares(const u8 *rec, const void *key)
+static bool mNbShares(const uint8_t *rec, const void *key)
 {
-	const u8 *k = (const u8 *)key;
+	const uint8_t *k = (const uint8_t *)key;
 
 	return zbi_get16(rec) == zbi_get16(k) || ZB_IEEE_ADDR_CMP(rec + 2, k + 2);
 }
 
-static bool mNbParent(const u8 *rec, const void *key)
+static bool mNbParent(const uint8_t *rec, const void *key)
 {
 	(void)key;
 	return nbRel(rec) == NEIGHBOR_IS_PARENT;
 }
 
-static bool mNbOtherParent(const u8 *rec, const void *key)
+static bool mNbOtherParent(const uint8_t *rec, const void *key)
 {
 	return mNbParent(rec, NULL) && !mNbIdentical(rec, key);
 }
 
 /* Key: zb_addrForNeighbor_t (extended address and relationship). */
-static bool mNbExtRel(const u8 *rec, const void *key)
+static bool mNbExtRel(const uint8_t *rec, const void *key)
 {
 	const zb_addrForNeighbor_t *k = (const zb_addrForNeighbor_t *)key;
 
 	return ZB_IEEE_ADDR_CMP(rec + 2, k->extAddr) && nbRel(rec) == k->relationship;
 }
 
-static bool mEdExt(const u8 *rec, const void *key)
+static bool mEdExt(const uint8_t *rec, const void *key)
 {
 	return ZB_IEEE_ADDR_CMP(rec + 4, key);
 }
 
-static bool mBdExt(const u8 *rec, const void *key)
+static bool mBdExt(const uint8_t *rec, const void *key)
 {
 	return ZB_IEEE_ADDR_CMP(rec + 2, key);
 }
@@ -110,11 +110,11 @@ static bool mBdExt(const u8 *rec, const void *key)
 /* ---- NV access ---------------------------------------------------------- */
 
 /* First valid record of item for which match holds. */
-static bool nvFind(u8 item, u16 len, nvMatch_t match, const void *key, u8 *rec, u8 *sect, u16 *idx)
+static bool nvFind(uint8_t item, uint16_t len, nvMatch_t match, const void *key, uint8_t *rec, uint8_t *sect, uint16_t *idx)
 {
-	u8 s;
-	u8 end;
-	u16 i;
+	uint8_t s;
+	uint8_t end;
+	uint16_t i;
 
 	zbi_nvSectors(NV_MOD, item, len, &s, &end);
 	for (; s < end; s++) {
@@ -131,11 +131,11 @@ static bool nvFind(u8 item, u16 len, nvMatch_t match, const void *key, u8 *rec, 
 }
 
 /* Deletes every matching record. A failed delete stops, so the loop ends. */
-static void nvDeleteWhere(u8 item, u16 len, nvMatch_t match, const void *key)
+static void nvDeleteWhere(uint8_t item, uint16_t len, nvMatch_t match, const void *key)
 {
-	u8 rec[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
+	uint8_t rec[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
 
 	while (nvFind(item, len, match, key, rec, &sect, &idx)) {
 		if (nv_itemDeleteByIndex(NV_MOD, item, sect, idx) != NV_SUCC) {
@@ -144,9 +144,9 @@ static void nvDeleteWhere(u8 item, u16 len, nvMatch_t match, const void *key)
 	}
 }
 
-static nv_sts_t nvWrite(u8 item, const u8 *rec, u16 len)
+static nv_sts_t nvWrite(uint8_t item, const uint8_t *rec, uint16_t len)
 {
-	u8 buf[NB_REC_MAX];
+	uint8_t buf[NB_REC_MAX];
 
 	memcpy(buf, rec, len);
 	return nv_flashWriteNew(0, NV_MOD, item, len, buf);
@@ -154,11 +154,11 @@ static nv_sts_t nvWrite(u8 item, const u8 *rec, u16 len)
 
 /* Stores one neighbour record unless an identical one exists. Records that
  * share an address with it are removed first. TRUE when the record is in NV. */
-static bool nwkRecordStore(const u8 *rec)
+static bool nwkRecordStore(const uint8_t *rec)
 {
-	u8 tmp[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
+	uint8_t tmp[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
 
 	if (ZB_IEEE_ADDR_IS_ZERO(rec + 2) || ZB_IEEE_ADDR_IS_INVALID(rec + 2)) {
 		return false;
@@ -173,31 +173,31 @@ static bool nwkRecordStore(const u8 *rec)
 /* ---- end device timeout default ---------------------------------------- */
 
 /* Seconds of endDevTimeoutDefault; an invalid enum takes the NWK default. */
-static u32 edTimeoutDefault(void)
+static uint32_t edTimeoutDefault(void)
 {
-	u8 e = g_zbNIB.endDevTimeoutDefault;
+	uint8_t e = g_zbNIB.endDevTimeoutDefault;
 
 	if (e > REQTIMEOUTENUM_16384_MINUTES) {
 		e = NWK_ENDDEV_TIMEOUT_DEFAULT;
 	}
-	return (u32)REQUESTED_TIMEOUT_VALUE_GET(e);
+	return (uint32_t)REQUESTED_TIMEOUT_VALUE_GET(e);
 }
 
 /* ---- restore (nwk-tables.md 4.4) ---------------------------------------- */
 
 /* One neighbour record: validated, then re-created in the address map and the
  * neighbour table. Only the first valid parent record is used. */
-static bool nbRestoreOne(const u8 *rec, const void *arg)
+static bool nbRestoreOne(const uint8_t *rec, const void *arg)
 {
 	bool *parentDone = (bool *)arg;
-	tl_zb_normal_neighbor_entry_t e;
-	u16 shortAddr = zbi_get16(rec);
+	zb_normal_neighbor_entry_t e;
+	uint16_t shortAddr = zbi_get16(rec);
 	addrExt_t ext;
-	u8 depth = rec[10];
-	u8 devType = (rec[11] >> NB_DEVTYPE_SHIFT) & 0x07;
-	u8 rel = nbRel(rec);
-	u16 ref = 0;
-	u16 idx = 0;
+	uint8_t depth = rec[10];
+	uint8_t devType = (rec[11] >> NB_DEVTYPE_SHIFT) & 0x07;
+	uint8_t rel = nbRel(rec);
+	uint16_t ref = 0;
+	uint16_t idx = 0;
 	bool existed;
 
 	memcpy(ext, rec + 2, EXT_ADDR_LEN);
@@ -220,8 +220,8 @@ static bool nbRestoreOne(const u8 *rec, const void *arg)
 		return false;
 	}
 
-	existed = tl_idxByExtAddr(&idx, ext) == 0;
-	if (tl_zbNwkAddrMapAdd(shortAddr, ext, &ref) != NWK_STATUS_SUCCESS) {
+	existed = zb_idxByExtAddr(&idx, ext) == 0;
+	if (zb_NwkAddrMapAdd(shortAddr, ext, &ref) != NWK_STATUS_SUCCESS) {
 		return false;
 	}
 
@@ -235,9 +235,9 @@ static bool nbRestoreOne(const u8 *rec, const void *arg)
 		e.devTimeout = edTimeoutDefault();
 		e.timeoutCnt = e.devTimeout;
 	}
-	if (tl_zbNeighborTableUpdate(&e, 0) == NULL) {
+	if (zb_NeighborTableUpdate(&e, 0) == NULL) {
 		if (!existed) {
-			tl_zbNwkAddrMapDelete(ref);
+			zb_NwkAddrMapDelete(ref);
 		}
 		return false;
 	}
@@ -248,16 +248,16 @@ static bool nbRestoreOne(const u8 *rec, const void *arg)
 }
 
 #if ZB_ROUTER_ROLE
-static bool edTimeoutRestoreOne(const u8 *rec, const void *key)
+static bool edTimeoutRestoreOne(const uint8_t *rec, const void *key)
 {
-	u32 t = zbi_get32(rec);
-	tl_zb_normal_neighbor_entry_t *e;
+	uint32_t t = zbi_get32(rec);
+	zb_normal_neighbor_entry_t *e;
 
-	if (t == 0 || t > (u32)REQUESTED_TIMEOUT_VALUE_GET(REQTIMEOUTENUM_16384_MINUTES) ||
+	if (t == 0 || t > (uint32_t)REQUESTED_TIMEOUT_VALUE_GET(REQTIMEOUTENUM_16384_MINUTES) ||
 	    ZB_IEEE_ADDR_IS_ZERO(rec + 4) || ZB_IEEE_ADDR_IS_INVALID(rec + 4)) {
 		return false;
 	}
-	e = nwk_neTblGetByExtAddr((u8 *)rec + 4);
+	e = nwk_neTblGetByExtAddr((uint8_t *)rec + 4);
 	if (e != NULL && e->relationship == NEIGHBOR_IS_CHILD &&
 	    e->deviceType == NWK_DEVICE_TYPE_ED) {
 		e->devTimeout = t;
@@ -267,11 +267,11 @@ static bool edTimeoutRestoreOne(const u8 *rec, const void *key)
 }
 #endif
 
-static void nvVisit(u8 item, u16 len, nvMatch_t visit, const void *arg)
+static void nvVisit(uint8_t item, uint16_t len, nvMatch_t visit, const void *arg)
 {
-	u8 rec[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
+	uint8_t rec[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
 
 	(void)nvFind(item, len, visit, arg, rec, &sect, &idx);
 }
@@ -288,9 +288,9 @@ void nwk_nvRestore(void)
 
 /* ---- neighbour records -------------------------------------------------- */
 
-void nwk_neighborStore(const tl_zb_normal_neighbor_entry_t *e)
+void nwk_neighborStore(const zb_normal_neighbor_entry_t *e)
 {
-	u8 rec[NB_REC_MAX];
+	uint8_t rec[NB_REC_MAX];
 
 	if (e->relationship == NEIGHBOR_IS_PARENT) {
 		nbFromEntry(e, NEIGHBOR_IS_PARENT, rec);
@@ -306,7 +306,7 @@ void nwk_neighborStore(const tl_zb_normal_neighbor_entry_t *e)
 void nwk_nodeAddrInfoStore(void *arg)
 {
 	zb_addrForNeighbor_t *a = (zb_addrForNeighbor_t *)arg;
-	u8 rec[NB_REC_MAX];
+	uint8_t rec[NB_REC_MAX];
 
 	nbPack(rec, a->shortAddr, a->extAddr, a->depth, a->rxOnWhileIdle, a->deviceType,
 	       a->relationship);
@@ -314,12 +314,12 @@ void nwk_nodeAddrInfoStore(void *arg)
 	nwkRecordStore(rec);
 }
 
-s32 nwk_nodeAddrInfoDelete(zb_addrForNeighbor_t *pAddrNv)
+int32_t nwk_nodeAddrInfoDelete(zb_addrForNeighbor_t *pAddrNv)
 {
-	u8 rec[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
-	s32 ret = NV_ITEM_NOT_FOUND;
+	uint8_t rec[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
+	int32_t ret = NV_ITEM_NOT_FOUND;
 
 	if (nvFind(NV_ITEM_ADDRESS_FOR_NEIGHBOR, NB_REC_LEN, mNbExtRel, pAddrNv, rec, &sect,
 		   &idx) &&
@@ -334,10 +334,10 @@ s32 nwk_nodeAddrInfoDelete(zb_addrForNeighbor_t *pAddrNv)
 	return ret;
 }
 
-s32 nwk_parentNodeInfoStore(void)
+int32_t nwk_parentNodeInfoStore(void)
 {
-	tl_zb_normal_neighbor_entry_t *p = nwk_parentGet();
-	u8 rec[NB_REC_MAX];
+	zb_normal_neighbor_entry_t *p = nwk_parentGet();
+	uint8_t rec[NB_REC_MAX];
 
 	if (p != NULL) {
 		nbFromEntry(p, NEIGHBOR_IS_PARENT, rec);
@@ -355,12 +355,12 @@ s32 nwk_parentNodeInfoStore(void)
 
 /* ---- end device timeout records ---------------------------------------- */
 
-void nwk_edTimeoutStore(const u8 *extAddr, u32 timeout)
+void nwk_edTimeoutStore(const uint8_t *extAddr, uint32_t timeout)
 {
-	u8 rec[NB_REC_MAX];
-	u8 cur[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
+	uint8_t rec[NB_REC_MAX];
+	uint8_t cur[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
 
 	if (ZB_IEEE_ADDR_IS_ZERO(extAddr) || ZB_IEEE_ADDR_IS_INVALID(extAddr)) {
 		return;
@@ -377,11 +377,11 @@ void nwk_edTimeoutStore(const u8 *extAddr, u32 timeout)
 
 /* ---- binding records --------------------------------------------------- */
 
-s32 nwk_bindAddrInfoUpdate(zb_addrForBind_t *pAddrNv)
+int32_t nwk_bindAddrInfoUpdate(zb_addrForBind_t *pAddrNv)
 {
-	u8 rec[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
+	uint8_t rec[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
 	bool found;
 	nv_sts_t sts = NV_SUCC;
 
@@ -408,11 +408,11 @@ s32 nwk_bindAddrInfoUpdate(zb_addrForBind_t *pAddrNv)
 	return found ? 0 : NV_ITEM_NOT_FOUND;
 }
 
-s32 nwk_bindAddrInfoDelete(zb_addrForBind_t *pAddrNv)
+int32_t nwk_bindAddrInfoDelete(zb_addrForBind_t *pAddrNv)
 {
-	u8 rec[NB_REC_MAX];
-	u8 sect;
-	u16 idx;
+	uint8_t rec[NB_REC_MAX];
+	uint8_t sect;
+	uint16_t idx;
 
 	if (nvFind(NV_ITEM_ADDRESS_FOR_BIND, BIND_REC_LEN, mBdExt, pAddrNv->dstExtAddr, rec, &sect,
 		   &idx) &&

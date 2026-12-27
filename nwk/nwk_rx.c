@@ -29,11 +29,11 @@ static void rxDrop(zb_buf_t *buf, bool malformed)
  * announce, auxiliary header included. 0 when the frame is too short for
  * them or the relay count is above NWK_MAX_SOURCE_ROUTE. The caller still
  * checks that the frame is longer than the result. */
-static u16 rxHdrLen(const u8 *p, u16 len)
+static uint16_t rxHdrLen(const uint8_t *p, uint16_t len)
 {
-	u16 fc;
-	u16 n = 8; /* frame control, addresses, radius, sequence number */
-	u16 cnt;
+	uint16_t fc;
+	uint16_t n = 8; /* frame control, addresses, radius, sequence number */
+	uint16_t cnt;
 
 	if (len < n) {
 		return 0;
@@ -72,10 +72,10 @@ static u16 rxHdrLen(const u8 *p, u16 len)
 
 /* Parent of this end device; while joining, the candidate parent. */
 #if ZB_ED_ROLE
-static u16 rxParentAddr(void)
+static uint16_t rxParentAddr(void)
 {
 	if (g_zbNwkCtx.joined) {
-		return tl_zbNeighborParentShortAddrGet();
+		return zb_NeighborParentShortAddrGet();
 	}
 	if (g_zbNwkCtx.join.pAssocJoinParent) {
 		return g_zbNwkCtx.join.pAssocJoinParent->shortAddr;
@@ -97,7 +97,7 @@ static void rxDeliver(nwk_rx_t *rx)
 #if ZB_ROUTER_ROLE
 /* Command types that a router relays; all others are addressed to the
  * device that processes them (nwk-frames.md 6.4). */
-static bool rxRelayable(u8 type, u8 cmdId)
+static bool rxRelayable(uint8_t type, uint8_t cmdId)
 {
 	if (type == FRAME_TYPE_DATA) {
 		return TRUE;
@@ -142,7 +142,7 @@ static void rxRelay(nwk_rx_t *rx)
 
 /* A leave request with rejoin 1 and remove children 0 to a device that is not
  * allowed to join as end device initiator (nwk-frames.md 6.1). */
-static void rxSendLeave(u16 dst)
+static void rxSendLeave(uint16_t dst)
 {
 	nwk_frame_t f;
 	nwkCmd_t cmd;
@@ -164,10 +164,10 @@ void nwk_dataIndicate(nwk_rx_t *rx)
 {
 	zb_buf_t *buf = rx->buf;
 	nlde_data_ind_t ind __attribute__((aligned(4)));
-	u8 off = (u8)((sizeof ind + 3) & ~3u);
-	u8 n = rx->payloadLen;
+	uint8_t off = (uint8_t)((sizeof ind + 3) & ~3u);
+	uint8_t n = rx->payloadLen;
 
-	if ((u16)off + n > ZB_BUF_SIZE) {
+	if ((uint16_t)off + n > ZB_BUF_SIZE) {
 		rxDrop(buf, TRUE);
 		return;
 	}
@@ -192,7 +192,7 @@ void nwk_dataIndicate(nwk_rx_t *rx)
 		nwk_dataIndCb(buf);
 	}
 	/* On overflow the buffer is released by the task queue. */
-	tl_zbTaskPost(aps_nwk_data_indication_cb, buf);
+	zb_TaskPost(aps_nwk_data_indication_cb, buf);
 }
 
 typedef void (*rxCmdFn_t)(nwk_rx_t *rx, const nwkCmd_t *cmd);
@@ -232,14 +232,14 @@ void nwk_cmdDispatch(nwk_rx_t *rx)
 	rxCmdFn[cmd.cmdId](rx, &cmd);
 }
 
-void tl_zbMacMcpsDataIndicationHandler(void *arg)
+void zb_MacMcpsDataIndicationHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	zb_mscp_data_ind_t ind __attribute__((aligned(4)));
 	nwk_rx_t rx;
-	u8 *frame;
-	u16 fc, hdrLen, dst, src, own;
-	u8 version, type, cmdId = 0;
+	uint8_t *frame;
+	uint16_t fc, hdrLen, dst, src, own;
+	uint8_t version, type, cmdId = 0;
 	bool joining;
 	bool learn, groupFrame, groupMember;
 
@@ -250,8 +250,8 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 	}
 	frame = ind.msdu;
 	fc = zbi_get16(frame);
-	version = (u8)((fc >> 2) & 0x0f);
-	type = (u8)(fc & 0x03);
+	version = (uint8_t)((fc >> 2) & 0x0f);
+	type = (uint8_t)(fc & 0x03);
 
 	/* Frames of the broadcast PAN: GP frames (version 3) or inter-PAN. */
 	if (ind.dstPanId == MAC_SHORT_ADDR_BROADCAST) {
@@ -278,7 +278,7 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 			return;
 		}
 		/* Passed to APS unparsed; the task queue releases it on overflow. */
-		tl_zbTaskPost(aps_interPanDataIndCb, buf);
+		zb_TaskPost(aps_interPanDataIndCb, buf);
 		return;
 	}
 
@@ -373,8 +373,8 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 #endif
 	}
 	if (rx.hdr.frameControl.srcRoute) {
-		u8 cnt = rx.hdr.srcRouteSubframe.relayCnt;
-		u8 idx = rx.hdr.srcRouteSubframe.relayIdx;
+		uint8_t cnt = rx.hdr.srcRouteSubframe.relayCnt;
+		uint8_t idx = rx.hdr.srcRouteSubframe.relayIdx;
 		bool onRoute;
 
 		if (cnt != 0 && idx >= cnt) {
@@ -390,9 +390,9 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 
 	/* Security: the frame is unsecured before its content is used. */
 	if (rx.hdr.frameControl.security) {
-		u8 len = ind.msduLength;
+		uint8_t len = ind.msduLength;
 
-		if (!ss_nwkUnsecure(buf, frame, (u8)(hdrLen - SS_NWK_AUX_LEN), &len, rx.macSrc)) {
+		if (!ss_nwkUnsecure(buf, frame, (uint8_t)(hdrLen - SS_NWK_AUX_LEN), &len, rx.macSrc)) {
 			/* Security has consumed the buffer. */
 			return;
 		}
@@ -401,9 +401,9 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 			return;
 		}
 		rx.secured = TRUE;
-		rx.payloadLen = (u8)(len - hdrLen);
+		rx.payloadLen = (uint8_t)(len - hdrLen);
 	} else {
-		rx.payloadLen = (u8)(ind.msduLength - hdrLen);
+		rx.payloadLen = (uint8_t)(ind.msduLength - hdrLen);
 	}
 	rx.payload = frame + hdrLen;
 
@@ -436,7 +436,7 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 
 #if ZB_ROUTER_ROLE
 	if (rx.hdr.frameControl.endDevInitiator) {
-		tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(src);
+		zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(src);
 		bool knownEd = e != NULL && e->deviceType == NWK_DEVICE_TYPE_ED;
 		bool rejoin = type == FRAME_TYPE_COMMAND && cmdId == NWK_CMD_REJOIN_REQUEST;
 
@@ -450,7 +450,7 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 
 	/* Side effects of an accepted frame (nwk-frames.md 6.3). */
 	{
-		tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(rx.macSrc);
+		zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(rx.macSrc);
 
 		if (e) {
 			nwk_neighborLqi(e, rx.lqi);
@@ -469,29 +469,29 @@ void tl_zbMacMcpsDataIndicationHandler(void *arg)
 	if (!g_zbNIB.uniqueAddr) {
 		if (rx.hdr.frameControl.dstIEEEAddr && dst == own &&
 		    memcmp(rx.hdr.dstIeeeAddr, NIB_IEEE_ADDRESS(), sizeof(addrExt_t)) != 0) {
-			if (tl_zbNwkAddrConflictDetect(buf, own, rx.hdr.dstIeeeAddr)) {
+			if (zb_NwkAddrConflictDetect(buf, own, rx.hdr.dstIeeeAddr)) {
 				return;
 			}
 		}
 		/* A learned pair, or a broadcast with our own source address. */
 		if (rx.hdr.frameControl.srcIEEEAddr && (learn || src == own)) {
-			if (tl_zbNwkAddrConflictDetect(buf, src, rx.hdr.srcIeeeAddr)) {
+			if (zb_NwkAddrConflictDetect(buf, src, rx.hdr.srcIeeeAddr)) {
 				return;
 			}
 		}
 	}
 #endif
 	if (learn) {
-		u16 ref = 0;
+		uint16_t ref = 0;
 
-		tl_zbNwkAddrMapAdd(src, rx.hdr.srcIeeeAddr, &ref);
+		zb_NwkAddrMapAdd(src, rx.hdr.srcIeeeAddr, &ref);
 	}
 #if ZB_ROUTER_ROLE
 	/* A group frame comes back over any neighbour: no sign of a move
 	 * (R22 3.6.2.3). */
 	if (rx.macSrc != src && !ZB_NWK_IS_ADDRESS_BROADCAST(dst) &&
 	    !rx.hdr.frameControl.multicastFlg) {
-		tl_zb_normal_neighbor_entry_t *c = nwk_edChildGet(src);
+		zb_normal_neighbor_entry_t *c = nwk_edChildGet(src);
 
 		if (c) {
 			nwk_neighborPurge(c);
