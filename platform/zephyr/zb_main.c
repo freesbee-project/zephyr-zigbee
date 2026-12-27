@@ -142,7 +142,16 @@ static void zb_thread_wait(void)
 {
 	ev_timer_event_t *nearest = ev_timer_nearestGet();
 	bool polled = ZB_THREAD_POLLED_SOURCES || ev_poll_any_enabled();
-	k_timeout_t timeout = polled ? K_MSEC(ZB_THREAD_POLL_MS) : K_FOREVER;
+	k_timeout_t timeout;
+
+	/*
+	 * The MAC starts and finishes its frames, and takes one request per
+	 * pass, in zb_MacTaskProc(): run on while it has work.
+	 */
+	if (mac_txBusy() || !zb_taskq_layer_queues_empty()) {
+		polled = true;
+	}
+	timeout = polled ? K_MSEC(ZB_THREAD_POLL_MS) : K_FOREVER;
 
 	if (nearest != NULL && (!polled || nearest->timeout < ZB_THREAD_POLL_MS)) {
 		timeout = K_MSEC(nearest->timeout);
