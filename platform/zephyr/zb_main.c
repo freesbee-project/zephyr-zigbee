@@ -364,6 +364,9 @@ static void zb_core_bootstrap_once(void)
 		/* Deterministic ED bootstrap order. */
 		ev_buf_init();
 		ev_timer_init();
+		zb_sched_init();
+		/* The packet buffers of the stack, which the radio receives into. */
+		zb_BufferInit();
 		zb_MacInit(cold_reset);
 		zb_NwkInit(cold_reset);
 		aps_init();
