@@ -399,6 +399,9 @@ void zb_radio_note_tx_frame(const uint8_t *frame)
  */
 #define ZB_RADIO_TX_DONE_NO_ACK ((void *)1)
 
+/* Further attempts to send while the radio answers that it is busy. */
+#define ZB_RADIO_TX_BUSY_RETRIES 5
+
 /* See CONFIG_IEEE802154_ACK_FP_UNKNOWN. */
 #define ZB_RADIO_ACK_FRAME_PENDING_UNKNOWN IS_ENABLED(CONFIG_IEEE802154_ACK_FP_UNKNOWN)
 
@@ -1106,12 +1109,23 @@ static int zb_radio_submit_tx(const uint8_t *psdu, uint8_t psdu_len)
 	atomic_inc(&g_radio.tx_attempts);
 	(void)zb_radio_l2_ack_frame_pending_take();
 	zb_radio_fem_pa_on();
-	ret = g_radio.api->tx(g_radio.dev, tx_mode, pkt, pkt->frags);
+	/*
+	 * A busy radio, for example one still sending an acknowledgement, has
+	 * not sent the frame. Try again here: the MAC retries only a frame
+	 * that asks for an acknowledgement, and a broadcast would be lost.
+	 */
+	for (int attempt = 0;; attempt++) {
+		ret = g_radio.api->tx(g_radio.dev, tx_mode, pkt, pkt->frags);
+		if ((ret != -EBUSY) || (attempt >= ZB_RADIO_TX_BUSY_RETRIES) || k_is_in_isr()) {
+			break;
+		}
+		k_sleep(K_MSEC(1 + attempt));
+	}
 	zb_radio_fem_lna_on();
 	g_radio.last_ack_frame_pending =
 		zb_radio_ack_frame_pending(psdu, psdu_len, zb_radio_l2_ack_frame_pending_take());
 	net_pkt_unref(pkt);
-	if ((ret == -ENOMSG) || (ret == -EIO)) {
+	if ((ret == -ENOMSG) || (ret == -EIO) || (ret == -EBUSY)) {
 		/*
 		 * Sent but not acknowledged, or not sent because the radio was busy,
 		 * for example acknowledging a frame it had just received: either
@@ -1124,7 +1138,7 @@ static int zb_radio_submit_tx(const uint8_t *psdu, uint8_t psdu_len)
 		return ret;
 	}
 
-	if (ret == -EIO) {
+	if ((ret == -EIO) || (ret == -EBUSY)) {
 		/* A frame without an ACK request is lost, as it would be on air. */
 		atomic_inc(&g_radio.tx_failures);
 		zb_radio_set_error(ZB_PLATFORM_RADIO_ERR_TX_SUBMIT);
