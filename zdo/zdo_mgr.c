@@ -953,3 +953,18 @@ bool zdo_ifZdoNwkManagerIdle(void)
 {
 	return !busy();
 }
+
+bool zdo_authWaitActive(void)
+{
+	return proc == PROC_KEYWAIT;
+}
+
+bool zdo_rejoinBackoffActive(void)
+{
+	return rbTmr != NULL || rbOwed != NULL;
+}
+
+bool zdo_discoveryActive(void)
+{
+	return disc.active;
+}
