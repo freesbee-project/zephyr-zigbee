@@ -114,6 +114,15 @@ uint32_t zdo_pollPeriod(void)
 #endif
 }
 
+ev_timer_event_t *zdo_pollTimerGet(void)
+{
+#if ZB_ED_ROLE
+	return ev_timer_exist(&pollEvt) ? &pollEvt : NULL;
+#else
+	return NULL;
+#endif
+}
+
 void zdo_pollStop(void)
 {
 	/* Harmless when polling is not running. */

@@ -20,5 +20,9 @@ bool zdo_rejoinBackoffActive(void);
 bool zdo_discoveryActive(void);
 /* Cancels every procedure and timer of the network manager. */
 void zdo_mgrAbort(void);
+/* The poll timer of an end device, NULL while polling does not run. */
+ev_timer_event_t *zdo_pollTimerGet(void);
+/* NLME-LEAVE.confirm, for a port that ends a membership itself. */
+void zdo_nlmeLeaveCnf(void *buf);
 
 #endif /* ZB_STACK_EXT_H */
