@@ -162,6 +162,64 @@ zephyr_library_sources_ifdef(CONFIG_ZIGBEE_RADIO_PORT_GENERIC
 )
 
 # Common utilities
+# The clean-room stack (libzigbee). Its buffer pool comes with it; the task
+# queues are the port's.
+zephyr_library_sources(
+  af/af_data.c
+  aps/aps.c
+  aps/aps_bind.c
+  aps/aps_frag.c
+  aps/aps_intrp.c
+  aps/aps_rx.c
+  aps/aps_tx.c
+  common/second_clock.c
+  common/zb_buffer.c
+  common/zb_timer.c
+  common/zbi_le.c
+  mac/mac.c
+  mac/mac_data.c
+  mac/mac_frame.c
+  mac/mac_indirect.c
+  mac/mac_mlme.c
+  mac/mac_rx.c
+  mac/mac_tx.c
+  nwk/nwk.c
+  nwk/nwk_addr_map.c
+  nwk/nwk_brc.c
+  nwk/nwk_cmd.c
+  nwk/nwk_conflict.c
+  nwk/nwk_discovery.c
+  nwk/nwk_enddev.c
+  nwk/nwk_formation.c
+  nwk/nwk_hdr.c
+  nwk/nwk_join.c
+  nwk/nwk_leave.c
+  nwk/nwk_link.c
+  nwk/nwk_neighbor.c
+  nwk/nwk_nv.c
+  nwk/nwk_parent.c
+  nwk/nwk_pend.c
+  nwk/nwk_route.c
+  nwk/nwk_rx.c
+  nwk/nwk_tx.c
+  nwk/nwk_util.c
+  ss/ss_ccm.c
+  ss/ss_cmd.c
+  ss/ss_frame.c
+  ss/ss_ib.c
+  ss/ss_tc.c
+  zbapi/zb_api.c
+  zbapi/zb_init.c
+  zbapi/zb_zdp_api.c
+  zdo/zdo.c
+  zdo/zdo_leave.c
+  zdo/zdo_mgr.c
+  zdo/zdo_post.c
+  zdo/zdp_client.c
+  zdo/zdp_mgmt.c
+  zdo/zdp_server.c
+)
+
 zephyr_library_sources(
   common/list.c
   common/mempool.c
@@ -187,7 +245,6 @@ zephyr_library_sources(
 
 if(CONFIG_ZIGBEE_COORDINATOR OR CONFIG_ZIGBEE_ROUTER OR CONFIG_ZIGBEE_ED)
   zephyr_library_sources(
-    platform/zephyr/zb_buffer_zephyr.c
     platform/zephyr/zb_task_queue_router.c
   )
 endif()
@@ -226,10 +283,10 @@ zephyr_library_sources_ifdef(CONFIG_ZIGBEE_OTA ota/ota.c ota/otaEpCfg.c)
 # gates the GP feature on CONFIG_ZIGBEE_GP instead, so build the two stubs the
 # MAC links against regardless; they stay inert while the feature is off.
 if((CONFIG_ZIGBEE_ROUTER OR CONFIG_ZIGBEE_COORDINATOR) AND NOT CONFIG_ZIGBEE_GP)
-  zephyr_library_sources(gp/cGP_stub.c gp/dGP_stub.c gp/gp_base.c gp/gp_sec.c)
+  zephyr_library_sources(gp/gp_stub.c gp/gp_base.c gp/gp_sec.c)
 endif()
 zephyr_library_sources_ifdef(CONFIG_ZIGBEE_GP
-  gp/cGP_stub.c gp/dGP_stub.c
+  gp/gp_stub.c
   gp/gp_base.c gp/gp_sec.c
   gp/gp.c gp/gp_proxy.c gp/gp_sink.c
   gp/gp_proxyTab.c gp/gp_sinkTab.c
@@ -272,3 +329,14 @@ endif()
 # covering the network context and the frame counter, where the imported stack
 # only stores g_zbInfo. Rename the imported definition rather than patching the
 # imported file, so the port's implementation is the one the stack reaches.
+set_source_files_properties(zbapi/zb_init.c
+  PROPERTIES COMPILE_DEFINITIONS zb_info_save=zb_info_save_imported)
+
+# Espressif's PHY library has an rf_init() of its own.
+set_property(SOURCE mac/mac_tx.c APPEND PROPERTY COMPILE_DEFINITIONS rf_init=zb_rf_init)
+
+# The pool size the application asks for; the role default otherwise. Global,
+# as the pool is declared in a header that applications include.
+if(CONFIG_ZIGBEE_BUF_POOL_NUM)
+  zephyr_compile_definitions(ZB_BUF_POOL_NUM=${CONFIG_ZIGBEE_BUF_POOL_NUM})
+endif()
