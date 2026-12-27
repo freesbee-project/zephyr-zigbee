@@ -266,7 +266,7 @@ uint8_t mac_getTrxState(void)
 	return (uint8_t)s_tx.state;
 }
 
-bool zb_MacStateBusy(void)
+uint8_t zb_MacStateBusy(void)
 {
 	return mac_txBusy() || g_zbMacCtx.indirectData || mac_mlmeScanning() || mac_mlmeAssocRxOn();
 }
