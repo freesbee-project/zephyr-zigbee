@@ -77,7 +77,13 @@ uint8_t zb_PrimitivePost(uint8_t layerQ, uint8_t primitive, void *arg)
 
 zb_task_t *zb_TaskQPop(uint8_t idx, zb_task_t *taskInfo)
 {
-	if (idx >= ZB_Q_TYPE_MAX || zb_taskq_per_layer[idx] == NULL || taskInfo == NULL) {
+	if (taskInfo == NULL) {
+		return NULL;
+	}
+	/* An empty queue leaves an empty task, as the SDK's does. */
+	taskInfo->tlCb = NULL;
+	taskInfo->data = NULL;
+	if (idx >= ZB_Q_TYPE_MAX || zb_taskq_per_layer[idx] == NULL) {
 		return NULL;
 	}
 
