@@ -4,6 +4,7 @@
  */
 #include <errno.h>
 #include <string.h>
+#include "drv_timer.h"
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/adc.h>
 #include <zephyr/sys/reboot.h>
@@ -59,28 +60,54 @@ uint8_t sys_exceptionPost(uint16_t line, uint8_t evt)
 	return 0U;
 }
 
+int zb_rand(void)
+{
+	return (int)(drv_u32Rand() & 0x7fffffffu);
+}
+
+/* The one hardware timer the MAC uses, for its CSMA back-off. */
+static ev_timer_event_t *hw_timer_evt;
+static timerCb_t hw_timer_cb;
+
+/* Vendor timers are in microseconds, EV timers in milliseconds: round up so
+ * a non-zero back-off is never collapsed into an immediate callback.
+ */
+static uint32_t hw_timer_ms(uint32_t us)
+{
+	return MAX((us + 999U) / 1000U, 1U);
+}
+
+static int hw_timer_expired(void *arg)
+{
+	int next_us = hw_timer_cb(arg);
+
+	if (next_us < 0) {
+		hw_timer_evt = NULL;
+		return -1;
+	}
+	return (next_us == 0) ? 0 : (int)hw_timer_ms((uint32_t)next_us);
+}
+
 int drv_hwTmr_set(uint8_t tmrIdx, uint32_t t_us, timerCb_t func, void *arg)
 {
-	ev_timer_event_t *evt;
-	uint32_t timeout_ms;
-
 	ARG_UNUSED(tmrIdx);
 	if (func == NULL) {
 		return -EINVAL;
 	}
 
-	/*
-	 * The vendor CSMA timer is expressed in microseconds; the Zephyr EV
-	 * timer backend is millisecond based. Round up so a non-zero backoff is
-	 * never collapsed into an immediate callback.
-	 */
-	timeout_ms = (t_us + 999U) / 1000U;
-	if (timeout_ms == 0U) {
-		timeout_ms = 1U;
-	}
+	drv_hwTmr_cancel(tmrIdx);
+	hw_timer_cb = func;
+	hw_timer_evt = ev_timer_taskPost(hw_timer_expired, arg, hw_timer_ms(t_us));
+	return (hw_timer_evt != NULL) ? 0 : -ENOMEM;
+}
 
-	evt = ev_timer_taskPost(func, arg, timeout_ms);
-	return (evt != NULL) ? 0 : -ENOMEM;
+void drv_hwTmr_cancel(uint8_t tmrIdx)
+{
+	ARG_UNUSED(tmrIdx);
+	if (hw_timer_evt != NULL) {
+		(void)ev_timer_taskCancel(&hw_timer_evt);
+		hw_timer_evt = NULL;
+	}
 }
 
 startup_state_e drv_platform_init(void)
