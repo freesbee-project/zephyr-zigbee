@@ -8,8 +8,6 @@
 
 #include "zb_common.h"
 
-extern void zb_buf_free(zb_buf_t *buf);
-
 /*
  * One queue per layer id from the ZB_Q_* enum in zb_common.h. Received frames
  * are posted from the radio receive path faster than the Zigbee thread drains
@@ -90,11 +88,6 @@ zb_task_t *zb_TaskQPop(uint8_t idx, zb_task_t *taskInfo)
 	return taskInfo;
 }
 
-
-uint8_t zb_UserTaskQNum(void)
-{
-	return (uint8_t)k_msgq_num_used_get(&zb_taskq_high2nwk);
-}
 
 bool zb_taskq_layer_queues_empty(void)
 {

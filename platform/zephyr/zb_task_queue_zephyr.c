@@ -217,6 +217,12 @@ void zb_sched_init(void)
 	k_spin_unlock(&task_lock, key);
 }
 
+/* Posted callbacks that wait. The MAC drops frames when few entries are left. */
+uint8_t zb_UserTaskQNum(void)
+{
+	return task_count;
+}
+
 void zb_taskq_process(void)
 {
 	zb_taskq_drain();
