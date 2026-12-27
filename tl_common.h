@@ -13,8 +13,21 @@
 #define ZEPHYR_SUBSYS_ZIGBEE_TL_COMMON_H_
 
 #include "tl_platform.h"
-#include "ev_buffer.h"
-#include "ev_queue.h"
+#include "common/static_assert.h"
+#include "common/utility.h"
+#include "os/ev_buffer.h"
+#include "os/ev_queue.h"
+#include "os/ev_poll.h"
+#include "os/ev_timer.h"
+#include "os/ev.h"
 #include "drv_hw.h"
+#include "drv_nv.h"
+#include "drv_radio.h"
+#include "zb_aes.h"
+
+/* tlPrintf.h of the SDK: its debug output is off. */
+#ifndef DEBUG
+#define DEBUG(compileFlag, ...) do { } while (0)
+#endif
 
 #endif /* ZEPHYR_SUBSYS_ZIGBEE_TL_COMMON_H_ */
