@@ -159,9 +159,6 @@ static bool nwk_router_bootstrap_has_restored_state(void)
 
 /* zb_routerStart() now comes from the imported stack (zbapi/zb_api.c). */
 
-
-
-
 void zb_router_enable_parenting(uint8_t permit_duration)
 {
 	/*

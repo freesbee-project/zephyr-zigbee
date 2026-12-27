@@ -6,7 +6,6 @@
 #include "zb_common.h"
 #include "zb_common.h"
 
-
 /* zb_NwkNlmeLeaveRequestHandler() now comes from the imported stack. */
 
 void zb_ed_operation_abort(void)
