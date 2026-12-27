@@ -158,3 +158,8 @@ uint8_t *zb_BufToPhyRxBuf(uint8_t *p)
 {
 	return p + RX_ZBBUF_OFFSET;
 }
+
+uint8_t zb_buf_free_count(void)
+{
+	return (uint8_t)(ZB_BUF_POOL_SIZE - g_mPool.usedNum);
+}
