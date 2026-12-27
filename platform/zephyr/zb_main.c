@@ -1109,6 +1109,8 @@ static void zb_thread_fn(void *a, void *b, void *c)
 			}
 			zb_MacTaskProc();
 #endif
+			/* A router that associates here transmits nothing that would. */
+			zb_radio_filter_sync();
 			if (!zb_bootstrap_done) {
 				zb_thread_wait();
 				continue;
