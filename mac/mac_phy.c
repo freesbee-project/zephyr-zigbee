@@ -192,7 +192,7 @@ void rf_reset(void)
     if (rf_rxBuf) {
         rf_setRxBuf(rf_rxBuf);
     } else {
-        rf_setRxBuf(zb_getRxBuf());
+        rf_setRxBuf(zb_radio_next_rx_buf_get());
     }
 
     ZB_RADIO_TRX_CFG(RF_PKT_BUFF_LEN);
@@ -643,7 +643,7 @@ void rf_rx_irq_handler(void)
     }
 
     /* if don't have enough buffer, use current rxBuf, and drop it */
-    uint8_t *rxNextBuf = zb_getRxBuf();
+    uint8_t *rxNextBuf = zb_radio_next_rx_buf_get();
     if (!rxNextBuf) {
         if (macPld[0] & MAC_FCF_ACK_REQ_BIT) {
             ZB_SWITCH_TO_RXMODE();
