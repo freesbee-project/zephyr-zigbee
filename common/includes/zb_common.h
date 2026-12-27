@@ -30,7 +30,7 @@
  */
 #include "tl_common.h"
 
-#include "zb_config.h"
+#include <zephyr/zigbee/zb_config.h>
 #include "zb_list.h"
 #include "zb_buffer.h"
 #include "zb_task_queue.h"

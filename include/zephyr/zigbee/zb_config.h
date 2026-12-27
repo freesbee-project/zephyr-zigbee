@@ -5,6 +5,11 @@
 /* Default Zigbee stack config — replaces zigbee/common/includes/zb_config.h defaults */
 #pragma once
 
+/* The manufacturer code of the node descriptor. */
+#ifndef ZB_MANUFACTURER_CODE
+#define ZB_MANUFACTURER_CODE                    CONFIG_ZIGBEE_MANUFACTURER_CODE
+#endif
+
 /* Security / CCM constants (from tl_zigbee_sdk zigbee/common/includes/zb_config.h) */
 #ifndef CCM_KEY_SIZE
 #define CCM_KEY_SIZE                            16
