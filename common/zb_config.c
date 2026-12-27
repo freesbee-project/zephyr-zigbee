@@ -42,7 +42,7 @@
 #include "nwk/includes/nwk_neighbor.h"
 #include "zdo/zdo_api.h"
 
-#define ZB_ZEPHYR_NO_VENDOR_BUFFER_POOL 1
+#define ZB_ZEPHYR_NO_VENDOR_BUFFER_POOL 0
 #define ZB_ZEPHYR_NO_VENDOR_TASKQ_USER 1
 
 /* Zephyr port: constants that vendor proj/common/* / proj/os/* headers
