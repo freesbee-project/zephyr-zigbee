@@ -422,10 +422,9 @@ static bool zb_radio_psdu_is_data_request(const uint8_t *psdu, uint8_t psdu_len)
 
 /*
  * Frame Pending bit to report for the ACK of a transmitted frame. Where the
- * radio cannot report it, a joining device assumes that the parent holds its
- * Association Response: the MAC then enters its indirect-data wait, the only
- * state in which it accepts that response, and leaves it when the response
- * arrives or the wait times out.
+ * radio cannot report it, every poll assumes that the parent holds a frame:
+ * the MAC then keeps the receiver on in its indirect-data wait, the only state
+ * in which it accepts that frame, until it arrives or the wait times out.
  */
 static bool zb_radio_ack_frame_pending(const uint8_t *psdu, uint8_t psdu_len, bool reported)
 {
@@ -433,8 +432,7 @@ static bool zb_radio_ack_frame_pending(const uint8_t *psdu, uint8_t psdu_len, bo
 		return reported;
 	}
 
-	return (g_zbMacPib.shortAddress >= ZB_MAC_SHORT_ADDR_NOT_ALLOCATED) &&
-	       zb_radio_psdu_is_data_request(psdu, psdu_len);
+	return zb_radio_psdu_is_data_request(psdu, psdu_len);
 }
 
 static int8_t zb_radio_rssi_last(void)
