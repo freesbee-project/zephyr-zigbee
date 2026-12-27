@@ -945,6 +945,15 @@ bool nwk_routeActive(uint16_t dst)
 	return r != NULL && r->status == NWK_ROUTE_STATE_ACTIVE;
 }
 
+static uint32_t ackedCnt;
+static uint32_t unackedCnt;
+
+void nwk_linkCounters(uint32_t *acked, uint32_t *unacked)
+{
+	*acked = ackedCnt;
+	*unacked = unackedCnt;
+}
+
 void nwk_routeTxResult(uint16_t nwkSrc, uint16_t nwkDst, uint16_t nextHop, uint8_t status, bool sourceRouted)
 {
 	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(nextHop);
@@ -955,6 +964,13 @@ void nwk_routeTxResult(uint16_t nwkSrc, uint16_t nwkDst, uint16_t nextHop, uint8
 
 	if (r != NULL && r->nextHopAddr != nextHop) {
 		r = NULL;
+	}
+	if (e != NULL && e->deviceType != NWK_DEVICE_TYPE_ED) {
+		if (status == MAC_SUCCESS) {
+			ackedCnt++;
+		} else if (status == MAC_STA_NO_ACK) {
+			unackedCnt++;
+		}
 	}
 	if (status == MAC_SUCCESS) {
 		if (e != NULL) {

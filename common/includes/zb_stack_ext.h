@@ -32,5 +32,9 @@ void nwk_beaconPayloadUpdate(void);
 bool nwk_linkStatusRunning(void);
 /* An active route to the short address exists (router roles). */
 bool nwk_routeActive(uint16_t dst);
+/* Link health of a router: unicasts to router neighbors that were and were not
+ * acknowledged, and how often the parent was declared stale. */
+void nwk_linkCounters(uint32_t *acked, uint32_t *unacked);
+uint32_t nwk_parentStaleCount(void);
 
 #endif /* ZB_STACK_EXT_H */

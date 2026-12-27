@@ -265,6 +265,13 @@ void nwk_linkStatusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 	zb_buf_free(rx->buf);
 }
 
+static uint32_t parentStaleCnt;
+
+uint32_t nwk_parentStaleCount(void)
+{
+	return parentStaleCnt;
+}
+
 void nwk_linkAgeOrSend(void)
 {
 	uint8_t idx, cnt;
@@ -290,6 +297,9 @@ void nwk_linkAgeOrSend(void)
 			e->lqi = 0;
 			e->transFailure = 0;
 			e->age = 0;
+			if (e->relationship == NEIGHBOR_IS_PARENT) {
+				parentStaleCnt++;
+			}
 			nwk_routeNeighborStale(shortAddr);
 		}
 	}
