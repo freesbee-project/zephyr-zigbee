@@ -313,6 +313,33 @@ void ss_nwkKeyStore(uint8_t *nwkKey)
 	ss_ib.activeKeySeqNum = 0;
 }
 
+void ss_nwkKeyPut(const uint8_t *key, uint8_t seq)
+{
+	uint8_t idx = ss_ib.activeSecureMaterialIndex;
+	ss_material_set_t *m = &ss_ib.nwkSecurMaterialSet[idx];
+
+	/* The active slot when it is free or has this number, else the other one. */
+	if (m->keySeqNum != seq && !ss_allEq(m->key, 0, CCM_KEY_SIZE)) {
+		idx ^= 1;
+		m = &ss_ib.nwkSecurMaterialSet[idx];
+	}
+	memcpy(m->key, key, CCM_KEY_SIZE);
+	m->keySeqNum = seq;
+	m->keyType = SS_STANDARD_NETWORK_KEY;
+	if (idx == ss_ib.activeSecureMaterialIndex) {
+		ss_ib.activeKeySeqNum = seq;
+	}
+}
+
+void ss_nwkKeyActivate(uint8_t seq)
+{
+	uint8_t alt = ss_ib.activeSecureMaterialIndex ^ 1;
+
+	if (ss_ib.activeKeySeqNum != seq && ss_ib.nwkSecurMaterialSet[alt].keySeqNum == seq) {
+		ss_nwkKeySwitch();
+	}
+}
+
 void ss_nwkKeyGenerate(uint8_t *nwkKey)
 {
 	uint8_t i;
