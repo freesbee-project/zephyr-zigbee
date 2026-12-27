@@ -536,8 +536,10 @@ void mac_rxData(mac_rxFrame_t *rx)
 	pending = (h->fcf & MAC_FCF_PENDING) != 0 && !g_zbMacPib.rxOnWhenIdle;
 
 	if ((uint32_t)(payload - rx->buf->buf) < sizeof(zb_mscp_data_ind_t)) {
-		memmove(rx->buf->buf + ZB_BUF_SIZE - len, payload, len);
-		payload = rx->buf->buf + ZB_BUF_SIZE - len;
+		/* A relay transmits from here: the data request wants two free
+		 * octets behind the payload. */
+		memmove(rx->buf->buf + ZB_BUF_SIZE - 2 - len, payload, len);
+		payload = rx->buf->buf + ZB_BUF_SIZE - 2 - len;
 	}
 
 	memset(&ind, 0, sizeof ind);
