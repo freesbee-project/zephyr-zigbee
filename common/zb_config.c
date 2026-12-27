@@ -161,6 +161,29 @@ uint8_t ZB_NEIGHBOR_TABLE_SIZE = ZB_NEIGHBOR_TABLE_NUM;
 uint8_t ZB_CHILD_TABLE_SIZE = ZB_CHILD_TABLE_NUM;
 zb_neighbor_entry_t g_zb_neighborTbl;
 
+/* routing table */
+#if ZB_ROUTER_ROLE
+uint8_t NWKC_TRANSFAILURE_CNT_THRESHOLD = TRANSFAILURE_CNT_MAX;
+uint8_t NWKC_INITIAL_RREQ_RETRIES = NWK_INITIAL_RREQ_RETRIES;
+uint8_t NWKC_RREQ_RETRIES = NWK_RREQ_RETRIES;
+uint16_t ROUTING_TABLE_SIZE = ROUTING_TABLE_NUM;
+#if (!ROUTING_TABLE_NUM)
+nwk_routingTabEntry_t g_routingTab[1];
+#else
+nwk_routingTabEntry_t g_routingTab[ROUTING_TABLE_NUM];
+#endif
+#endif
+
+/* routing record table */
+#if ZB_COORDINATOR_ROLE
+uint16_t NWK_ROUTE_RECORD_TABLE_SIZE = NWK_ROUTE_RECORD_TABLE_NUM;
+#if (!NWK_ROUTE_RECORD_TABLE_NUM)
+nwk_routeRecordTabEntry_t g_routeRecTab[1];
+#else
+nwk_routeRecordTabEntry_t g_routeRecTab[NWK_ROUTE_RECORD_TABLE_NUM];
+#endif
+#endif
+
 /* Broadcasting table */
 #if ZB_ROUTER_ROLE
 bool NWK_BRC_PASSIVE_ACK_ENABLE = TRUE;
