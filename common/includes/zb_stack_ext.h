@@ -36,5 +36,9 @@ bool nwk_routeActive(uint16_t dst);
  * acknowledged, and how often the parent was declared stale. */
 void nwk_linkCounters(uint32_t *acked, uint32_t *unacked);
 uint32_t nwk_parentStaleCount(void);
+/* Stores a network key under its sequence number. */
+void ss_nwkKeyPut(const uint8_t *key, uint8_t seq);
+/* Makes the stored network key with this sequence number the active one. */
+void ss_nwkKeyActivate(uint8_t seq);
 
 #endif /* ZB_STACK_EXT_H */
