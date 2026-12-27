@@ -863,8 +863,11 @@ _CODE_ZCL_ void zcl_cmdHandler(void *pCmd)
         zcl_sendDfltRsp(&inMsg, inMsg.hdr.cmd, status);
     }
 
-    if (zcl_vars.hookFn && toAppFlg && inMsg.attrCmd) {
-        zcl_vars.hookFn(&inMsg);
+    /* The parsed command is freed whether or not the application has a hook. */
+    if (toAppFlg && inMsg.attrCmd) {
+        if (zcl_vars.hookFn) {
+            zcl_vars.hookFn(&inMsg);
+        }
         ev_buf_free(inMsg.attrCmd);
     }
 
