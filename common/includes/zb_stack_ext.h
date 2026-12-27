@@ -22,6 +22,8 @@ bool zdo_discoveryActive(void);
 void zdo_mgrAbort(void);
 /* The poll timer of an end device, NULL while polling does not run. */
 ev_timer_event_t *zdo_pollTimerGet(void);
+/* Starts polling every periodMs; 0 stops it. */
+void zdo_pollStart(uint32_t periodMs);
 /* NLME-LEAVE.confirm, for a port that ends a membership itself. */
 void zdo_nlmeLeaveCnf(void *buf);
 /* Writes the record of a neighbour (child or parent) to NV. */
