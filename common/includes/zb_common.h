@@ -416,4 +416,6 @@ uint32_t neighborTblSizeGet(void);
 uint32_t addrMapTblSizeGet(void);
 aps_binding_entry_t *bindTblEntryGet(void);
 
+#include "zb_stack_ext.h"
+
 #endif /* ZB_COMMON_H */
