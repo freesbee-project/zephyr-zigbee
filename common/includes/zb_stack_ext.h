@@ -5,5 +5,7 @@
 #define ZB_STACK_EXT_H
 /* Starts the one-second service of the stack; harmless when it runs. */
 void zbi_secondClockStart(void);
+/* Number of packet buffers that are not in use. */
+uint8_t zb_buf_free_count(void);
 
 #endif /* ZB_STACK_EXT_H */
