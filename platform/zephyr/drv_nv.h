@@ -102,6 +102,12 @@ typedef enum {
 
 #define ITEM_FIELD_IDLE                 0xFF
 
+/* What the stack uses of the NV layout of the SDK to walk indexed records:
+ * two sectors, of which this backend fills the first one only, and the number
+ * of indexes of a module. */
+#define MODULE_SECTOR_NUM               2
+#define MODULE_IDX_NUM(id)              127
+
 nv_sts_t nv_resetAll(void);
 nv_sts_t nv_resetModule(uint8_t modules);
 nv_sts_t nv_flashWriteNew(uint8_t single, uint16_t id, uint8_t itemId, uint16_t len, uint8_t *buf);

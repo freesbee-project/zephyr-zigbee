@@ -492,12 +492,12 @@ nv_sts_t nv_flashReadNew(uint8_t single, uint8_t id, uint8_t itemId, uint16_t le
 		return NV_INVALID_ID;
 	}
 
-	if (!single && itemId == ITEM_FIELD_IDLE) {
+	/* Without "single" the caller asks where the latest record is, not for it. */
+	if (!single) {
 		itemIfno_t *info = (itemIfno_t *)buf;
 		uint8_t op_idx;
 
-		if (info == NULL || len < sizeof(*info) ||
-		    !nv_index_latest(id, ITEM_FIELD_IDLE, &op_idx)) {
+		if (info == NULL || !nv_index_latest(id, itemId, &op_idx)) {
 			return NV_ITEM_NOT_FOUND;
 		}
 		info->opSect = 0U;
@@ -511,23 +511,9 @@ nv_sts_t nv_flashReadNew(uint8_t single, uint8_t id, uint8_t itemId, uint16_t le
 	}
 	actual_len = nvs_read(&zb_nvs, nv_key(id, itemId), NULL, 0);
 
+	/* A single item never lives in the index. */
 	if (actual_len == -ENOENT) {
-		uint8_t op_idx;
-
-		/*
-		 * A single item never lives in the index. Probing it anyway
-		 * costs an NVS lookup per slot, each a flash walk with
-		 * interrupts masked.
-		 */
-		if (single) {
-			return NV_ITEM_NOT_FOUND;
-		}
-
-		if (!nv_index_latest(id, itemId, &op_idx) ||
-		    !nv_index_record_read(id, itemId, op_idx, len, buf)) {
-			return NV_ITEM_NOT_FOUND;
-		}
-		return NV_SUCC;
+		return NV_ITEM_NOT_FOUND;
 	}
 	if (actual_len < 0) {
 		return NV_DATA_CHECK_ERROR;
@@ -657,6 +643,10 @@ nv_sts_t nv_flashReadByIndex(uint8_t id, uint8_t itemId, uint8_t opSect, uint16_
 	}
 	if (!zb_nvs_ensure_ready()) {
 		return NV_NO_MEDIA;
+	}
+	/* The stack walks every index, and NVS walks its whole log for an absent key. */
+	if ((int16_t)opIdx > nv_index_top_get(id)) {
+		return NV_ITEM_NOT_FOUND;
 	}
 
 	return nv_index_record_read(id, itemId, (uint8_t)opIdx, len, buf) ? NV_SUCC : NV_ITEM_NOT_FOUND;
