@@ -7,7 +7,7 @@
 
 set -eu
 
-cd "$(dirname "$0")/../../../.."
+cd "$(dirname "$0")/../.."
 
 tmp="${TMPDIR:-/tmp}"
 daemon_out="$tmp/zephyr-zigbee-host-socket-coordinator-daemon"
