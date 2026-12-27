@@ -24,5 +24,9 @@ void zdo_mgrAbort(void);
 ev_timer_event_t *zdo_pollTimerGet(void);
 /* NLME-LEAVE.confirm, for a port that ends a membership itself. */
 void zdo_nlmeLeaveCnf(void *buf);
+/* Writes the record of a neighbour (child or parent) to NV. */
+void nwk_neighborStore(const zb_normal_neighbor_entry_t *e);
+/* Brings the beacon payload in the PIB up to date (router roles). */
+void nwk_beaconPayloadUpdate(void);
 
 #endif /* ZB_STACK_EXT_H */
