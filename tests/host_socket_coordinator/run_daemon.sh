@@ -11,7 +11,7 @@
 
 set -eu
 
-cd "$(dirname "$0")/../../../.."
+cd "$(dirname "$0")/../.."
 
 out="${TMPDIR:-/tmp}/zephyr-zigbee-host-socket-coordinator-daemon"
 cc="${CC:-cc}"
