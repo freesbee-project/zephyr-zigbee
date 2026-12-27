@@ -72,12 +72,13 @@ static const uint8_t app_bdb_fixed_tc_addr[8] = {
 extern bool zb_isDeviceJoinedNwk(void);
 extern bool zdo_ifZdoNwkManagerIdle(void);
 extern uint8_t zb_setPollRate(uint32_t newRate);
-extern uint32_t zb_getPollRate(void);
+extern uint32_t zdo_af_get_syn_rate(void);
 
 static void app_bdb_activate_poll_rate(void)
 {
 #if APP_BDB_ROLE_ED
-	uint32_t poll_rate = zb_getPollRate();
+	/* The configured rate: what runs now may be the poll after a join. */
+	uint32_t poll_rate = zdo_af_get_syn_rate();
 
 	if (poll_rate == 0U) {
 		poll_rate = POLL_RATE;

@@ -200,7 +200,11 @@ void zdp_init(void)
 
 void zb_platform_zdo_attr_init(void)
 {
+#if defined(CONFIG_ZIGBEE_ED)
+	zdo_cfg_attributes.config_nwk_indirectPollRate = CONFIG_ZIGBEE_ED_POLL_INTERVAL_MS;
+#else
 	zdo_cfg_attributes.config_nwk_indirectPollRate = 1000U;
+#endif
 	zdo_cfg_attributes.config_nwk_time_btwn_scans = 100U;
 	
 	zdo_cfg_attributes.config_nwk_scan_attempts = 1U;

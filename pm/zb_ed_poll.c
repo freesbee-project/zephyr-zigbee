@@ -64,6 +64,17 @@ void zb_ed_poll_service(void)
 	}
 
 	fast = zb_ed_poll_window_open();
+	if (!fast && !zb_ed_poll_fast_applied) {
+		uint32_t rate = zdo_af_get_syn_rate();
+
+		/*
+		 * The poll that follows a join runs at its own short period, and
+		 * a rate set before the node counted as joined is only stored.
+		 */
+		if ((rate != 0U) && (zdo_pollTimerGet()->period != rate)) {
+			zdo_pollStart(rate);
+		}
+	}
 	if (fast == zb_ed_poll_fast_applied) {
 		return;
 	}
