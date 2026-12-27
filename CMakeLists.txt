@@ -332,6 +332,10 @@ endif()
 set_source_files_properties(zbapi/zb_init.c
   PROPERTIES COMPILE_DEFINITIONS zb_info_save=zb_info_save_imported)
 
+# The radio driver sends and waits for the acknowledgement in one call, and the
+# completion is posted to the Zigbee thread.
+set_property(SOURCE mac/mac_tx.c APPEND PROPERTY COMPILE_DEFINITIONS MAC_TX_IRQ_GUARD_US=50000)
+
 # Espressif's PHY library has an rf_init() of its own.
 set_property(SOURCE mac/mac_tx.c APPEND PROPERTY COMPILE_DEFINITIONS rf_init=zb_rf_init)
 
@@ -339,4 +343,10 @@ set_property(SOURCE mac/mac_tx.c APPEND PROPERTY COMPILE_DEFINITIONS rf_init=zb_
 # as the pool is declared in a header that applications include.
 if(CONFIG_ZIGBEE_BUF_POOL_NUM)
   zephyr_compile_definitions(ZB_BUF_POOL_NUM=${CONFIG_ZIGBEE_BUF_POOL_NUM})
+endif()
+
+# The stack and the SDK sources have packed structures with pointers in static
+# data, which the chained fix-ups of a macOS host cannot relocate.
+if(CONFIG_ARCH_POSIX AND CMAKE_HOST_APPLE)
+  target_link_options(native_simulator INTERFACE -Wl,-no_fixup_chains)
 endif()
