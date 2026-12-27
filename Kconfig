@@ -119,18 +119,6 @@ config ZIGBEE_L2_RX_DEPTH
 	  least as deep as the burst of the driver. Each entry costs about 127
 	  bytes of RAM.
 
-config ZIGBEE_RX_SNAPSHOTS
-	int "Receive frame snapshots shared by the Zigbee buffers"
-	default 0
-	range 0 32
-	help
-	  Every Zigbee buffer carries a 128 byte copy of the frame it was
-	  received in. Only buffers that hold a received frame need it, and they
-	  are few at a time, so 0 keeps one per buffer, as before, while a
-	  number N makes the copies a separate pool of N, taken when a frame is
-	  received and given back with its buffer. A frame that finds the pool
-	  empty is dropped like one that finds no buffer.
-
 config ZIGBEE_RUN_IN_MAIN
 	bool "Run the Zigbee loop in the main thread"
 	help
