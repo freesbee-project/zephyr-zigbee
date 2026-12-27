@@ -14,6 +14,7 @@
 #include "nwk/includes/nwk.h"
 #include "zdo/zdp.h"
 #include "zb_platform_internal.h"
+#include <zephyr/zigbee/zb_bootstrap.h>
 
 
 static const uint16_t zdo_in_clusters[] = {
@@ -95,14 +96,19 @@ static void zdp_server_cmd_handler(void *arg)
 
 	/*
 	 * zdp_cb_process() and the application callbacks expect the vendor-shaped
-	 * zdo_zdpDataInd_t at the beginning of the same carrier.
+	 * zdo_zdpDataInd_t at the beginning of the same carrier. The two layouts
+	 * overlap, so build it aside first.
 	 */
-	zdp_ind->zpdu = ind->asdu;
-	zdp_ind->src_addr = ind->src_short_addr;
-	zdp_ind->clusterId = ind->cluster_id;
-	zdp_ind->seq_num = ind->asdu[0];
-	zdp_ind->status = ind->asdu[1];
-	zdp_ind->length = ind->asduLength;
+	zdo_zdpDataInd_t tmp = {
+		.zpdu = ind->asdu,
+		.src_addr = ind->src_short_addr,
+		.clusterId = ind->cluster_id,
+		.seq_num = ind->asdu[0],
+		.status = ind->asdu[1],
+		.length = ind->asduLength,
+	};
+
+	memcpy(zdp_ind, &tmp, sizeof(tmp));
 	zdp_cb_process(zdp_ind->seq_num, arg);
 	zb_buf_free((zb_buf_t *)arg);
 }
@@ -131,7 +137,7 @@ static void zdp_client_cmd_handler(void *arg)
 	/*
 	 * Vendor behavior: unknown requests are ignored when broadcast, otherwise
 	 * answered with the matching response cluster and status. zdo_send_req()
-	 * owns the indication carrier in the Zephyr port.
+	 * copies the payload; the indication stays ours.
 	 */
 	if (ind->dst_addr_mode == APS_SHORT_DSTADDR_WITHEP &&
 	    ZB_NWK_IS_ADDRESS_BROADCAST(ind->dst_addr)) {
@@ -156,7 +162,8 @@ static void zdp_client_cmd_handler(void *arg)
 	response.buff_addr = arg;
 	response.dst_addr_mode = SHORT_ADDR_MODE;
 	response.dst_nwk_addr = ind->src_short_addr;
-	(void)zdo_send_req(&response);
+	zdo_send_req(&response);
+	zb_buf_free((zb_buf_t *)arg);
 }
 
 static void zdp_rx_data_indication(void *arg)
@@ -167,6 +174,10 @@ static void zdp_rx_data_indication(void *arg)
 		zb_buf_free((zb_buf_t *)arg);
 		return;
 	}
+
+	/* The application hook sees every ZDO frame before it is served. */
+	zb_platform_app_zdo_rx(ind->src_short_addr, ZB_NWK_IS_ADDRESS_BROADCAST(ind->dst_addr),
+			       ind->cluster_id, ind->asdu, ind->asduLength);
 
 	if ((ind->cluster_id & BIT(15)) != 0U) {
 		zdp_server_cmd_handler(arg);
@@ -186,216 +197,6 @@ void zdp_init(void)
 				  zdo_zdp_data_indication, NULL);
 }
 
-
-#define AF_APS_DATA_HDR_LEN      8U
-/* Outside the APS data (0x00..0x3f) and command (0x40..) handle ranges. */
-#define AF_DATA_SEND_NSDU_HANDLE 0xBFU
-
-static uint8_t zdo_announce_seq;
-
-/*
- * The full ZDO service calls this API after a normal join, but a restored
- * session may reach the application without that callback. Keep the
- * platform implementation here so fresh joins and restored sessions use
- * the same APS/NWK transmit bridge.
- */
-/* zb_zdoSendDevAnnance() now comes from the imported stack (zbapi/zb_api.c). */
-
-/*
- * A frame addressed to this node does not go over the air: it is delivered to
- * the local endpoint as if it had been received.
- */
-static uint8_t af_dataLoopback(uint8_t srcEp, const epInfo_t *dst, uint16_t clusterId, uint16_t len, const uint8_t *pld,
-			  uint8_t *apsCnt)
-{
-	const uint16_t pldOff = (uint16_t)((sizeof(aps_data_ind_t) + 3U) & ~3U);
-	aps_data_ind_t *ind;
-	zb_buf_t *buf;
-
-	if ((uint16_t)(pldOff + len) > ZB_BUF_SIZE) {
-		return APS_STATUS_ASDU_TOO_LONG;
-	}
-
-	buf = zb_buf_allocate();
-	if (buf == NULL) {
-		return APS_STATUS_INTERNAL_BUF_FULL;
-	}
-
-	ind = (aps_data_ind_t *)buf;
-	memset(ind, 0, sizeof(*ind));
-	if (len != 0U) {
-		memcpy((uint8_t *)buf + pldOff, pld, len);
-	}
-
-	ind->dst_addr_mode = APS_SHORT_DSTADDR_WITHEP;
-	ind->dst_ep = dst->dstEp;
-	ind->dst_addr = g_zbNIB.nwkAddr;
-	ind->src_addr_mode = APS_SHORT_DSTADDR_WITHEP;
-	ind->src_ep = srcEp;
-	ind->profile_id = dst->profileId;
-	ind->cluster_id = clusterId;
-	ind->asduLength = len;
-	ind->asdu = (uint8_t *)buf + pldOff;
-	ind->src_short_addr = g_zbNIB.nwkAddr;
-	ind->srcMacAddr = g_zbNIB.nwkAddr;
-	ind->lqi = 0xFFU;
-	ind->aps_counter = aps_get_counter_value();
-	if (apsCnt != NULL) {
-		*apsCnt = ind->aps_counter;
-	}
-
-	buf->hdr.used = 1U;
-	if (zb_TaskPost(af_aps_data_entry, buf) != RET_OK) {
-		zb_buf_free(buf);
-		return APS_STATUS_INTERNAL_BUF_FULL;
-	}
-
-	return APS_STATUS_SUCCESS;
-}
-
-uint8_t af_dataSend(uint8_t srcEp, epInfo_t *pDstEpInfo, uint16_t clusterId, uint16_t cmdPldLen, uint8_t *cmdPld, uint8_t *apsCnt)
-{
-	zb_buf_t *buf;
-	nlde_data_req_t *req;
-	uint8_t *aps;
-	uint16_t dstShort;
-	bool broadcast;
-	uint8_t apsCounter;
-
-	if (pDstEpInfo == NULL || (cmdPld == NULL && cmdPldLen != 0U)) {
-		return APS_STATUS_INVALID_PARAMETER;
-	}
-	if (pDstEpInfo->dstAddrMode == APS_DSTADDR_EP_NOTPRESETNT) {
-		/*
-		 * Indirect addressing, as attribute reports use: one unicast to every
-		 * device the binding table has for this cluster and source endpoint.
-		 * A binding to a group is not served by this build.
-		 */
-		aps_binding_entry_t *table = bindTblEntryGet();
-		uint8_t sent = 0U;
-
-		for (uint8_t i = 0U; i < APS_BINDING_TABLE_SIZE; i++) {
-			epInfo_t dst = *pDstEpInfo;
-			uint16_t shortAddr;
-			uint16_t idx;
-
-			if (table[i].used != 1U || table[i].clusterId != clusterId ||
-			    table[i].srcEp != srcEp ||
-			    table[i].dstAddrMode != APS_LONG_DSTADDR_WITHEP ||
-			    zb_ShortAddrByExtAddr(&shortAddr, table[i].dstExtAddrInfo.extAddr, &idx) !=
-				    RET_OK) {
-				continue;
-			}
-
-			dst.dstAddrMode = APS_SHORT_DSTADDR_WITHEP;
-			dst.dstAddr.shortAddr = shortAddr;
-			dst.dstEp = table[i].dstExtAddrInfo.dstEp;
-			if (af_dataSend(srcEp, &dst, clusterId, cmdPldLen, cmdPld, apsCnt) ==
-			    APS_STATUS_SUCCESS) {
-				sent++;
-			}
-		}
-
-		return sent != 0U ? APS_STATUS_SUCCESS : APS_STATUS_NO_BOUND_DEVICE;
-	}
-	if (pDstEpInfo->dstAddrMode != APS_SHORT_DSTADDR_WITHEP) {
-		/* Group/IEEE-addressed sends are not used by this build's ZDO. */
-		return APS_STATUS_NOT_SUPPORTED;
-	}
-	if ((uint16_t)(AF_APS_DATA_HDR_LEN + cmdPldLen) > ZB_BUF_SIZE) {
-		return APS_STATUS_ASDU_TOO_LONG;
-	}
-
-	if (!ZB_NWK_IS_ADDRESS_BROADCAST(pDstEpInfo->dstAddr.shortAddr) &&
-	    pDstEpInfo->dstAddr.shortAddr == g_zbNIB.nwkAddr && g_zbNwkCtx.joined) {
-		return af_dataLoopback(srcEp, pDstEpInfo, clusterId, cmdPldLen, cmdPld, apsCnt);
-	}
-
-	buf = zb_buf_allocate();
-	if (buf == NULL) {
-		return APS_STATUS_INTERNAL_BUF_FULL;
-	}
-
-	/*
-	 * Reserve the APS frame at the buffer tail; nwk_tx/MAC prepend their
-	 * headers in the space ahead of it (see zb_bufInitalloc).
-	 */
-	aps = (uint8_t *)zb_bufInitalloc(buf, (uint8_t)(AF_APS_DATA_HDR_LEN + cmdPldLen));
-	if (aps == NULL) {
-		zb_buf_free(buf);
-		return APS_STATUS_ASDU_TOO_LONG;
-	}
-
-	dstShort = pDstEpInfo->dstAddr.shortAddr;
-	broadcast = ZB_NWK_IS_ADDRESS_BROADCAST(dstShort);
-	apsCounter = aps_get_counter_value();
-
-	
-	aps[0] = (uint8_t)((broadcast ? 0x02U : 0x00U) << 2);
-	if (!broadcast && (pDstEpInfo->txOptions & APS_TX_OPT_ACK_TX) != 0U) {
-		aps[0] |= BIT(6);
-	}
-	aps[1] = pDstEpInfo->dstEp;
-	COPY_U16TOBUFFER(&aps[2], clusterId);
-	COPY_U16TOBUFFER(&aps[4], pDstEpInfo->profileId);
-	aps[6] = srcEp;
-	aps[7] = apsCounter;
-	if (cmdPldLen != 0U) {
-		memcpy(&aps[AF_APS_DATA_HDR_LEN], cmdPld, cmdPldLen);
-	}
-
-	/*
-	 * NLDE-DATA.request. nlde_data_req_t overlays buf->buf[0]; nsdu points
-	 * at the tail region just built. buf->hdr lives past buf[] so it is
-	 * untouched by this memset.
-	 */
-	req = (nlde_data_req_t *)buf;
-	memset(req, 0, sizeof(*req));
-	req->dstAddr = dstShort;
-	req->addrMode = 0U; /* not a group cast */
-	req->radius = (pDstEpInfo->radius != 0U) ? pDstEpInfo->radius : 30U;
-	req->discoverRoute = broadcast ? 0U : 1U;
-	req->securityEnable = (ss_ib.securityLevel != 0U) ? 1U : 0U;
-	/*
-	 * Leave response completion is the handoff point for the subsequent local
-	 * leave. Other sends need no confirm, but carry a handle below
-	 * NWK_INTERNAL_NSDU_HANDLE: nwk_fwdPacket() only keeps such a frame
-	 * pending while it discovers a route, and only relays such a broadcast
-	 * without an existing broadcast record. aps_nwk_data_confirm_cb()
-	 * releases the confirm of a handle APS did not issue.
-	 */
-	req->ndsuHandle = (clusterId == MGMT_LEAVE_RSP_CLID) ? NWK_INTERNAL_MGMT_LEAVE_RSP_HANDLE
-							     : AF_DATA_SEND_NSDU_HANDLE;
-	req->nsdu = aps;
-	req->nsduLen = (uint8_t)(AF_APS_DATA_HDR_LEN + cmdPldLen);
-	req->useAlias = pDstEpInfo->useAlias;
-	req->aliasSrcAddr = pDstEpInfo->aliasSrcAddr;
-	req->aliasSeqNum = pDstEpInfo->aliasSeqNum;
-	req->unicastSkipRouting =
-		(!broadcast && dstShort == g_zbInfo.macPib.coordShortAddress) ? 1U : 0U;
-	if (req->unicastSkipRouting) {
-		req->discoverRoute = 0U;
-	}
-
-	/*
-	 * nwk_fwdPacket() (the unicast/broadcast NLDE-DATA route path) rejects
-	 * any buffer whose hdr.used flag is clear as a "stale buffer" guard.
-	 * zb_buf_allocate() zero-inits the whole buffer (used=0), so without
-	 * this every ZDO/announce frame routed via nwk_fwdPacket was silently
-	 * dropped (Device Announce never went on air). Mark the carrier active.
-	 */
-	((zb_buf_t *)buf)->hdr.used = 1U;
-
-	if (apsCnt != NULL) {
-		*apsCnt = apsCounter;
-	}
-
-	if (zb_PrimitivePost(ZB_Q_HIGH2NWK, NWK_NLDE_DATA_REQ, buf) != RET_OK) {
-		zb_buf_free(buf);
-		return APS_STATUS_INTERNAL_BUF_FULL;
-	}
-	return APS_STATUS_SUCCESS;
-}
 
 void zb_platform_zdo_attr_init(void)
 {
