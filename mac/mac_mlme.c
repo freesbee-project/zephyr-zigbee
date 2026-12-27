@@ -107,7 +107,8 @@ static void timerStart(ev_timer_event_t *t, uint32_t ms)
 static int flagTimerCb(void *data)
 {
 	*(uint8_t *)data = 1;
-	return 0;
+	/* One shot: a second expiry would be taken for the next wait's. */
+	return -1;
 }
 
 static uint32_t respWaitMs(void)
