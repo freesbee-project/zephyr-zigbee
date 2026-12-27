@@ -28,5 +28,7 @@ void zdo_nlmeLeaveCnf(void *buf);
 void nwk_neighborStore(const zb_normal_neighbor_entry_t *e);
 /* Brings the beacon payload in the PIB up to date (router roles). */
 void nwk_beaconPayloadUpdate(void);
+/* Link status is being sent periodically (router roles). */
+bool nwk_linkStatusRunning(void);
 
 #endif /* ZB_STACK_EXT_H */

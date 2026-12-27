@@ -49,6 +49,11 @@ static int linkTimerCb(void *arg)
 	return zbi_timerNext(&linkTimer, linkTimerRun());
 }
 
+bool nwk_linkStatusRunning(void)
+{
+	return linkOn;
+}
+
 void zb_NwkLinkStatusStop(void)
 {
 	linkOn = FALSE;
