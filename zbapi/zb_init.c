@@ -22,7 +22,7 @@ const uint8_t g_null_securityKey[SEC_KEY_LEN] = {0};
 /* Router-class start with no stored state: the network key is nwkKeyDefault
  * when that is not zero, otherwise random. It becomes slot 0 and the active
  * key. */
-static void nwkKeyInstall(void)
+void nwkKeyInstall(void)
 {
 	uint8_t key[SEC_KEY_LEN];
 

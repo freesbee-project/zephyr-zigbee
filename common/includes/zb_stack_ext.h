@@ -40,5 +40,10 @@ uint32_t nwk_parentStaleCount(void);
 void ss_nwkKeyPut(const uint8_t *key, uint8_t seq);
 /* Makes the stored network key with this sequence number the active one. */
 void ss_nwkKeyActivate(uint8_t seq);
+#if ZB_ROUTER_ROLE
+/* Gives a cold started router or coordinator its network key, as zb_init()
+ * does: the configured one, or a random one. */
+void nwkKeyInstall(void);
+#endif
 
 #endif /* ZB_STACK_EXT_H */
