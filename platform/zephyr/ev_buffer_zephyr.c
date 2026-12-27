@@ -84,9 +84,20 @@ ev_bufItem_t *ev_buf_getHead(uint8_t *pd)
 	return (ev_bufItem_t *)(pd - HDR_SIZE);
 }
 
+/* The stack tells event buffers from packet buffers with this. */
 uint8_t is_ev_buf(void *arg)
 {
-	return arg != NULL ? 1 : 0;
+	const char *p = arg;
+
+	for (size_t i = 0; i < NUM_SLABS; i++) {
+		const char *start = slabs[i]->buffer;
+		size_t len = slabs[i]->info.num_blocks * slabs[i]->info.block_size;
+
+		if (p >= start && p < start + len) {
+			return 1;
+		}
+	}
+	return 0;
 }
 
 uint16_t ev_buf_getFreeMaxSize(void)
