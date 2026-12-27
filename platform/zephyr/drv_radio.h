@@ -98,7 +98,6 @@ uint8_t zb_radio_pkt_rssi_get(const uint8_t *p);
 #define ZB_RADIO_RX_DONE_CLR                  zb_radio_rx_done_clear()
 #define ZB_RADIO_TRX_STA_GET()                zb_radio_trx_state_get()
 #define ZB_RADIO_RX_BUF_SET(addr)             zb_radio_rx_buf_set(addr)
-static inline uint8_t *zb_getRxBuf(void) { return zb_radio_next_rx_buf_get(); }
 
 /* Legacy MAC hooks owned by the Zephyr radio adapter.  The normal Zephyr
  * sink path performs these operations in the IEEE 802.15.4 driver before it
@@ -190,3 +189,6 @@ static inline void WaitUs(uint32_t us) { k_busy_wait(us); }
 } while (0)
 
 void zb_radio_note_tx_frame(const uint8_t *frame);
+
+/* rf_init() of the stack, renamed: Espressif's library has its own. */
+void zb_rf_init(void);

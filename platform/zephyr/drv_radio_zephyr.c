@@ -277,13 +277,12 @@ static uint8_t zb_radio_legacy_rx_buf[8];
 
 static int zb_radio_submit_tx(const uint8_t *psdu, uint8_t psdu_len);
 static int zb_radio_process_rx_frame(const uint8_t *psdu, uint8_t len, int8_t rssi_dbm);
-extern void zb_macDataRecvHandler(uint8_t *rxBuf, uint8_t *data, uint8_t len, uint8_t ackPkt, uint32_t timestamp, int8_t rssi);
-extern void zb_macDataSendHandler(void);
 #if defined(ZB_ROUTER_ROLE)
 extern uint8_t zb_MacPendingDataCheck(uint8_t addrMode, uint8_t *addr, uint8_t update);
 #endif
 #include "mac/includes/mac_trx_api.h"
 #include "zb_common.h"
+#include "zb_platform_internal.h"
 #if defined(CONFIG_ZIGBEE_ED)
 #include "zb_ed_sleep.h"
 #endif
@@ -438,6 +437,12 @@ static bool zb_radio_ack_frame_pending(const uint8_t *psdu, uint8_t psdu_len, bo
 	       zb_radio_psdu_is_data_request(psdu, psdu_len);
 }
 
+static int8_t zb_radio_rssi_last(void)
+{
+	return (atomic_get(&g_radio.last_rx_rssi_valid) != 0) ? g_radio.last_rx_rssi_dbm
+							      : ZB_RADIO_RSSI_FALLBACK_DBM;
+}
+
 static void zb_radio_tx_complete_deferred(void *arg)
 {
 	rf_busyFlag &= (uint8_t)~TX_BUSY;
@@ -448,18 +453,9 @@ static void zb_radio_tx_complete_deferred(void *arg)
 #if defined(CONFIG_ZIGBEE_ROUTER) || defined(CONFIG_ZIGBEE_COORDINATOR) || defined(CONFIG_ZIGBEE_ED)
 	
 	if (mac_getTrxState() == MAC_TX_WAIT_ACK) {
-		
-		uint8_t ack_frame[3] = {
-			/*
-			 * Frame type ACK, as zb_radio_psdu_is_ack() reads it, and
-			 * the Frame Pending bit of the ACK the radio received.
-			 */
-			0x02U | (g_radio.last_ack_frame_pending ? BIT(4) : 0U),
-			0U,
-			g_radio.last_tx_seq,
-		};
-
-		zb_macDataRecvHandler(NULL, ack_frame, sizeof(ack_frame), 1U, 0U, 0);
+		/* The radio has seen the ACK; report it with its Frame Pending bit. */
+		mac_txAckReceived(g_radio.last_tx_seq, g_radio.last_ack_frame_pending,
+				  zb_radio_rssi_last());
 	}
 #endif
 }
@@ -709,11 +705,11 @@ static int zb_radio_process_rx_frame(const uint8_t *psdu_in, uint8_t len, int8_t
 {
 	uint8_t dma_buf[ZB_RADIO_RX_DMA_HDR_LEN + ZB_RADIO_RX_PSDU_MAX +
 			ZB_RADIO_RX_DMA_TRAILER_LEN];
-	const uint8_t *dma = dma_buf;
-	const uint8_t *psdu;
+	uint8_t *psdu = &dma_buf[ZB_RADIO_RX_DMA_HDR_LEN];
+	uint8_t *area;
 	uint8_t psdu_len;
-	uint8_t mac_len;
-	uint8_t ack_pkt;
+	uint8_t ack_pkt = 0U;
+	uint8_t drop = 0U;
 
 	if ((psdu_in == NULL) || (len == 0U) || (len > ZB_RADIO_RX_PSDU_MAX)) {
 		return -EINVAL;
@@ -721,45 +717,41 @@ static int zb_radio_process_rx_frame(const uint8_t *psdu_in, uint8_t len, int8_t
 
 	memset(dma_buf, 0, ZB_RADIO_RX_DMA_HDR_LEN);
 	dma_buf[ZB_RADIO_RX_DMA_PHY_LEN_OFS] = len + ZB_RADIO_RX_FCS_LEN;
-	memcpy(&dma_buf[ZB_RADIO_RX_DMA_HDR_LEN], psdu_in, len);
-	memset(&dma_buf[ZB_RADIO_RX_DMA_HDR_LEN + len], 0, ZB_RADIO_RX_DMA_TRAILER_LEN);
-	psdu = &dma_buf[ZB_RADIO_RX_DMA_HDR_LEN];
-	/* The MAC entry point takes a length that includes the FCS and strips it. */
+	memcpy(psdu, psdu_in, len);
+	memset(&psdu[len], 0, ZB_RADIO_RX_DMA_TRAILER_LEN);
+	/* The MAC entry points take a length that includes the FCS. */
 	psdu_len = len + ZB_RADIO_RX_FCS_LEN;
 	atomic_set(&g_radio.rx_done, 1);
-	mac_len = psdu_len;
+
+	/* The receive filter of the MAC, as the radio interrupt of the SDK. */
+	(void)zb_macDataFilter(psdu, psdu_len, &drop, &ack_pkt);
+	if (drop != 0U) {
+		return 0;
+	}
 
 #if defined(ZB_ROUTER_ROLE)
 	zb_radio_mark_pending_data(psdu, psdu_len);
 #endif
-	ack_pkt = zb_radio_psdu_is_ack(psdu, psdu_len) ? 1U : 0U;
-	if (ack_pkt == 0U) {
 #if defined(CONFIG_ZIGBEE_ED)
+	if (ack_pkt == 0U) {
 		zb_ed_poll_note_activity();
-#endif
-		/*
-		 * The vendor hands the MAC a receive buffer from the zb_buf pool,
-		 * and the stack keeps pointing into it: a frame relayed to a
-		 * sleeping child is rebuilt and encrypted in place and waits there
-		 * for the child's poll. The radio ring here is reused two frames
-		 * later, so give every frame a zb_buf of its own instead.
-		 */
-		zb_buf_t *zbuf = zb_buf_allocate();
-		uint8_t *frame;
-
-		if (zbuf == NULL) {
-			return -ENOMEM;
-		}
-		frame = zb_buf_rx_payload_capture(zbuf, psdu, psdu_len);
-		if (frame == NULL) {
-			zb_buf_free(zbuf);
-			return -EINVAL;
-		}
-		psdu = frame;
-		dma = frame;
 	}
-	zb_macDataRecvHandler((uint8_t *)dma, (uint8_t *)psdu, mac_len, ack_pkt, 0U, rssi_dbm);
+#endif
+	/* The stack keeps the buffer: a relayed frame is rebuilt in place in it. */
+	area = zb_getRxBuf();
+	if (area == NULL) {
+		return -ENOMEM;
+	}
+	memcpy(area, dma_buf, ZB_RADIO_RX_DMA_HDR_LEN + psdu_len);
+	zb_macDataRecvHandler(area, area + ZB_RADIO_RX_DMA_HDR_LEN, psdu_len, ack_pkt, 0U,
+			      rssi_dbm);
 	return 0;
+}
+
+/* The MAC asks for this before it first uses the radio; bootstrap starts it. */
+void zb_rf_init(void)
+{
+	rf_setChannel(g_zbMacPib.phyChannelCur);
 }
 
 void zb_radio_init(void)
