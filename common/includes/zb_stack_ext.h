@@ -30,5 +30,7 @@ void nwk_neighborStore(const zb_normal_neighbor_entry_t *e);
 void nwk_beaconPayloadUpdate(void);
 /* Link status is being sent periodically (router roles). */
 bool nwk_linkStatusRunning(void);
+/* An active route to the short address exists (router roles). */
+bool nwk_routeActive(uint16_t dst);
 
 #endif /* ZB_STACK_EXT_H */

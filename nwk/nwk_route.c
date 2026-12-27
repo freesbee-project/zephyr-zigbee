@@ -938,6 +938,13 @@ void nwk_statusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 
 /* ---- route maintenance (nwk-routing.md 6) ------------------------------ */
 
+bool nwk_routeActive(uint16_t dst)
+{
+	const nwk_routingTabEntry_t *r = routeGet(dst);
+
+	return r != NULL && r->status == NWK_ROUTE_STATE_ACTIVE;
+}
+
 void nwk_routeTxResult(uint16_t nwkSrc, uint16_t nwkDst, uint16_t nextHop, uint8_t status, bool sourceRouted)
 {
 	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(nextHop);
