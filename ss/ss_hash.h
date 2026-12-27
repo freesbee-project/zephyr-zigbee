@@ -8,6 +8,6 @@
 #define SS_HASH_INPUT_VERIFY    0x03
 
 /* HMAC-MMO of the single octet `input` under key (ss.md 5.3). */
-void ss_keyedHash(const u8 *key, u8 input, u8 *out);
+void ss_keyedHash(const uint8_t *key, uint8_t input, uint8_t *out);
 
 #endif /* SS_HASH_H */

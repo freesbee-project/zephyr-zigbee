@@ -8,7 +8,7 @@
 #define SECOND_CLOCK_MS 1000
 
 static ev_timer_event_t secondEvt;
-static u32 uptimeSec;
+static uint32_t uptimeSec;
 
 /* Main context, from ev_main(). Returning 0 repeats it with the same period. */
 static int secondClockCb(void *arg)
@@ -49,7 +49,7 @@ void secondClockStop(void)
 	ev_unon_timer(&secondEvt);
 }
 
-u32 zbi_uptimeSeconds(void)
+uint32_t zbi_uptimeSeconds(void)
 {
 	return uptimeSec;
 }

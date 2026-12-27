@@ -23,11 +23,11 @@
  * unicast or broadcast request. *seqNo receives the TSN when given. A missing
  * buffer gives ZDO_INSUFFICIENT_SPACE; a send that fails later is not reported
  * (zbapi.md 3). */
-static zdo_status_t zdpSend(u16 dst, u16 cluster, u8 *pdu, u8 len, u8 *seqNo, zdo_callback indCb)
+static zdo_status_t zdpSend(uint16_t dst, uint16_t cluster, uint8_t *pdu, uint8_t len, uint8_t *seqNo, zdo_callback indCb)
 {
 	zdo_zdp_req_t req;
 	zb_buf_t *probe;
-	u8 tsn;
+	uint8_t tsn;
 
 	if (len == 0 || len > ZBAPI_ZDP_MAX) {
 		return ZDO_INVALID_REQUEST;
@@ -57,9 +57,9 @@ static zdo_status_t zdpSend(u16 dst, u16 cluster, u8 *pdu, u8 len, u8 *seqNo, zd
 }
 
 /* Octets of a cluster list of n entries of 2 octets each, written at p. */
-static u8 *putList(u8 *p, const u16 *list, u8 n)
+static uint8_t *putList(uint8_t *p, const uint16_t *list, uint8_t n)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < n; i++) {
 		p = zbi_put16(p, list[i]);
@@ -69,11 +69,11 @@ static u8 *putList(u8 *p, const u16 *list, u8 n)
 
 /* ---- address and descriptor requests (zdo.md 5.3) ---------------------- */
 
-zdo_status_t zb_zdoNwkAddrReq(u16 dstNwkAddr, zdo_nwk_addr_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoNwkAddrReq(uint16_t dstNwkAddr, zdo_nwk_addr_req_t *pReq, uint8_t *seqNo,
 			      zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
@@ -82,14 +82,14 @@ zdo_status_t zb_zdoNwkAddrReq(u16 dstNwkAddr, zdo_nwk_addr_req_t *pReq, u8 *seqN
 	p += EXT_ADDR_LEN;
 	*p++ = pReq->req_type;
 	*p++ = pReq->start_index;
-	return zdpSend(dstNwkAddr, NWK_ADDR_REQ_CLID, pdu, (u8)(p - pdu), seqNo, indCb);
+	return zdpSend(dstNwkAddr, NWK_ADDR_REQ_CLID, pdu, (uint8_t)(p - pdu), seqNo, indCb);
 }
 
-zdo_status_t zb_zdoIeeeAddrReq(u16 dstNwkAddr, zdo_ieee_addr_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoIeeeAddrReq(uint16_t dstNwkAddr, zdo_ieee_addr_req_t *pReq, uint8_t *seqNo,
 			       zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
@@ -97,28 +97,28 @@ zdo_status_t zb_zdoIeeeAddrReq(u16 dstNwkAddr, zdo_ieee_addr_req_t *pReq, u8 *se
 	p = zbi_put16(p, pReq->nwk_addr_interest);
 	*p++ = pReq->req_type;
 	*p++ = pReq->start_index;
-	return zdpSend(dstNwkAddr, IEEE_ADDR_REQ_CLID, pdu, (u8)(p - pdu), seqNo, indCb);
+	return zdpSend(dstNwkAddr, IEEE_ADDR_REQ_CLID, pdu, (uint8_t)(p - pdu), seqNo, indCb);
 }
 
-zdo_status_t zb_zdoSimpleDescReq(u16 dstNwkAddr, zdo_simple_descriptor_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoSimpleDescReq(uint16_t dstNwkAddr, zdo_simple_descriptor_req_t *pReq, uint8_t *seqNo,
 				 zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
 	}
 	p = zbi_put16(p, pReq->nwk_addr_interest);
 	*p++ = pReq->endpoint;
-	return zdpSend(dstNwkAddr, SIMPLE_DESC_REQ_CLID, pdu, (u8)(p - pdu), seqNo, indCb);
+	return zdpSend(dstNwkAddr, SIMPLE_DESC_REQ_CLID, pdu, (uint8_t)(p - pdu), seqNo, indCb);
 }
 
 /* The four requests whose payload is the NWK address of interest only. */
-static zdo_status_t addrOnlyReq(u16 dstNwkAddr, u16 cluster, const zdo_node_descriptor_req_t *pReq,
-				u8 *seqNo, zdo_callback indCb)
+static zdo_status_t addrOnlyReq(uint16_t dstNwkAddr, uint16_t cluster, const zdo_node_descriptor_req_t *pReq,
+				uint8_t *seqNo, zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_TSN_LEN + 2];
+	uint8_t pdu[ZBAPI_TSN_LEN + 2];
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
@@ -127,51 +127,51 @@ static zdo_status_t addrOnlyReq(u16 dstNwkAddr, u16 cluster, const zdo_node_desc
 	return zdpSend(dstNwkAddr, cluster, pdu, sizeof pdu, seqNo, indCb);
 }
 
-zdo_status_t zb_zdoNodeDescReq(u16 dstNwkAddr, zdo_node_descriptor_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoNodeDescReq(uint16_t dstNwkAddr, zdo_node_descriptor_req_t *pReq, uint8_t *seqNo,
 			       zdo_callback indCb)
 {
 	return addrOnlyReq(dstNwkAddr, NODE_DESC_REQ_CLID, pReq, seqNo, indCb);
 }
 
-zdo_status_t zb_zdoPowerDescReq(u16 dstNwkAddr, zdo_power_descriptor_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoPowerDescReq(uint16_t dstNwkAddr, zdo_power_descriptor_req_t *pReq, uint8_t *seqNo,
 				zdo_callback indCb)
 {
 	return addrOnlyReq(dstNwkAddr, POWER_DESC_REQ_CLID, pReq, seqNo, indCb);
 }
 
-zdo_status_t zb_zdoActiveEpReq(u16 dstNwkAddr, zdo_active_ep_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoActiveEpReq(uint16_t dstNwkAddr, zdo_active_ep_req_t *pReq, uint8_t *seqNo,
 			       zdo_callback indCb)
 {
 	return addrOnlyReq(dstNwkAddr, ACTIVE_EP_REQ_CLID, pReq, seqNo, indCb);
 }
 
-zdo_status_t zb_zdoComplexDescReq(u16 dstNwkAddr, zdo_complex_descriptor_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoComplexDescReq(uint16_t dstNwkAddr, zdo_complex_descriptor_req_t *pReq, uint8_t *seqNo,
 				  zdo_callback indCb)
 {
 	return addrOnlyReq(dstNwkAddr, COMPLEX_DESC_REQ_CLID, pReq, seqNo, indCb);
 }
 
-zdo_status_t zb_zdoUserDescReq(u16 dstNwkAddr, zdo_user_descriptor_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoUserDescReq(uint16_t dstNwkAddr, zdo_user_descriptor_req_t *pReq, uint8_t *seqNo,
 			       zdo_callback indCb)
 {
 	return addrOnlyReq(dstNwkAddr, USER_DESC_REQ_CLID, pReq, seqNo, indCb);
 }
 
-zdo_status_t zb_zdoMatchDescReq(u16 dstNwkAddr, zdo_match_descriptor_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoMatchDescReq(uint16_t dstNwkAddr, zdo_match_descriptor_req_t *pReq, uint8_t *seqNo,
 				zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
-	u8 nIn, nOut;
-	const u16 *out;
-	const u8 listMax = (u8)(sizeof(pReq->cluster_list) / sizeof(pReq->cluster_list[0]));
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
+	uint8_t nIn, nOut;
+	const uint16_t *out;
+	const uint8_t listMax = (uint8_t)(sizeof(pReq->cluster_list) / sizeof(pReq->cluster_list[0]));
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
 	}
 	nIn = pReq->num_in_clusters;
 	nOut = pReq->num_out_clusters;
-	if ((u16)nIn + nOut > listMax) {
+	if ((uint16_t)nIn + nOut > listMax) {
 		return ZDO_INVALID_REQUEST;
 	}
 	/* The in clusters come first in cluster_list, the out clusters after. */
@@ -182,12 +182,12 @@ zdo_status_t zb_zdoMatchDescReq(u16 dstNwkAddr, zdo_match_descriptor_req_t *pReq
 	p = putList(p, pReq->cluster_list, nIn);
 	*p++ = nOut;
 	p = putList(p, out, nOut);
-	return zdpSend(dstNwkAddr, MATCH_DESC_REQ_CLID, pdu, (u8)(p - pdu), seqNo, indCb);
+	return zdpSend(dstNwkAddr, MATCH_DESC_REQ_CLID, pdu, (uint8_t)(p - pdu), seqNo, indCb);
 }
 
-zdo_status_t zb_zdoSystemServerDiscoveryReq(u16 serverMask, u8 *seqNo, zdo_callback indCb)
+zdo_status_t zb_zdoSystemServerDiscoveryReq(uint16_t serverMask, uint8_t *seqNo, zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_TSN_LEN + 2];
+	uint8_t pdu[ZBAPI_TSN_LEN + 2];
 
 	(void)zbi_put16(pdu + ZBAPI_TSN_LEN, serverMask);
 	return zdpSend(ZBAPI_ADDR_RX_ON, SYSTEM_SERVER_DISCOVERY_REQ_CLID, pdu, sizeof pdu, seqNo,
@@ -240,13 +240,13 @@ zdo_status_t localBindUnbind(bool isBinding, const zdo_bind_req_t *pReq)
 	return (st == APS_STATUS_INVALID_BINDING) ? ZDO_NO_ENTRY : ZDO_NOT_SUPPORTED;
 }
 
-zdo_status_t zb_zdoBindUnbindReq(bool isBinding, zdo_bind_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_zdoBindUnbindReq(bool isBinding, zdo_bind_req_t *pReq, uint8_t *seqNo,
 				 zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
-	u16 dst;
-	u16 idx;
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
+	uint16_t dst;
+	uint16_t idx;
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
@@ -255,7 +255,7 @@ zdo_status_t zb_zdoBindUnbindReq(bool isBinding, zdo_bind_req_t *pReq, u8 *seqNo
 		return localBindUnbind(isBinding, pReq);
 	}
 	/* The request goes to the device that owns the source entry. */
-	if (tl_zbShortAddrByExtAddr(&dst, pReq->src_addr, &idx) != 0) {
+	if (zb_ShortAddrByExtAddr(&dst, pReq->src_addr, &idx) != 0) {
 		return ZDO_DEVICE_NOT_FOUND;
 	}
 
@@ -274,16 +274,16 @@ zdo_status_t zb_zdoBindUnbindReq(bool isBinding, zdo_bind_req_t *pReq, u8 *seqNo
 	} else {
 		return ZDO_INVALID_REQUEST;
 	}
-	return zdpSend(dst, isBinding ? BIND_REQ_CLID : UNBIND_REQ_CLID, pdu, (u8)(p - pdu), seqNo,
+	return zdpSend(dst, isBinding ? BIND_REQ_CLID : UNBIND_REQ_CLID, pdu, (uint8_t)(p - pdu), seqNo,
 		       indCb);
 }
 
-zdo_status_t zb_zdoEndDeviceBindReq(zdo_edBindReq_t *pReq, u8 *seqNo, zdo_callback indCb)
+zdo_status_t zb_zdoEndDeviceBindReq(zdo_edBindReq_t *pReq, uint8_t *seqNo, zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
-	const u8 inMax = (u8)(sizeof(pReq->in_cluster_lst) / sizeof(pReq->in_cluster_lst[0]));
-	const u8 outMax = (u8)(sizeof(pReq->out_cluster_lst) / sizeof(pReq->out_cluster_lst[0]));
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
+	const uint8_t inMax = (uint8_t)(sizeof(pReq->in_cluster_lst) / sizeof(pReq->in_cluster_lst[0]));
+	const uint8_t outMax = (uint8_t)(sizeof(pReq->out_cluster_lst) / sizeof(pReq->out_cluster_lst[0]));
 
 	if (pReq == NULL || pReq->num_in_clusters > inMax || pReq->num_out_clusters > outMax) {
 		return ZDO_INVALID_REQUEST;
@@ -297,23 +297,23 @@ zdo_status_t zb_zdoEndDeviceBindReq(zdo_edBindReq_t *pReq, u8 *seqNo, zdo_callba
 	p = putList(p, pReq->in_cluster_lst, pReq->num_in_clusters);
 	*p++ = pReq->num_out_clusters;
 	p = putList(p, pReq->out_cluster_lst, pReq->num_out_clusters);
-	return zdpSend(pReq->binding_target_addr, END_DEVICE_BIND_REQ_CLID, pdu, (u8)(p - pdu),
+	return zdpSend(pReq->binding_target_addr, END_DEVICE_BIND_REQ_CLID, pdu, (uint8_t)(p - pdu),
 		       seqNo, indCb);
 }
 
 /* ---- management requests (zdo.md 5.3, 6.9-6.16) ------------------------- */
 
 /* Mgmt_LQI_req and Mgmt_Bind_req: the start index only. */
-static zdo_status_t startIndexReq(u16 dst, u16 cluster, u8 startIndex, u8 *seqNo,
+static zdo_status_t startIndexReq(uint16_t dst, uint16_t cluster, uint8_t startIndex, uint8_t *seqNo,
 				  zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_TSN_LEN + 1];
+	uint8_t pdu[ZBAPI_TSN_LEN + 1];
 
 	pdu[ZBAPI_TSN_LEN] = startIndex;
 	return zdpSend(dst, cluster, pdu, sizeof pdu, seqNo, indCb);
 }
 
-zdo_status_t zb_mgmtLqiReq(u16 dstNwkAddr, zdo_mgmt_lqi_req_t *pReq, u8 *seqNo, zdo_callback indCb)
+zdo_status_t zb_mgmtLqiReq(uint16_t dstNwkAddr, zdo_mgmt_lqi_req_t *pReq, uint8_t *seqNo, zdo_callback indCb)
 {
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
@@ -321,7 +321,7 @@ zdo_status_t zb_mgmtLqiReq(u16 dstNwkAddr, zdo_mgmt_lqi_req_t *pReq, u8 *seqNo, 
 	return startIndexReq(dstNwkAddr, MGMT_LQI_REQ_CLID, pReq->start_index, seqNo, indCb);
 }
 
-zdo_status_t zb_mgmtBindReq(u16 dstNwkAddr, zdo_mgmt_bind_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_mgmtBindReq(uint16_t dstNwkAddr, zdo_mgmt_bind_req_t *pReq, uint8_t *seqNo,
 			    zdo_callback indCb)
 {
 	if (pReq == NULL) {
@@ -330,11 +330,11 @@ zdo_status_t zb_mgmtBindReq(u16 dstNwkAddr, zdo_mgmt_bind_req_t *pReq, u8 *seqNo
 	return startIndexReq(dstNwkAddr, MGMT_BIND_REQ_CLID, pReq->start_index, seqNo, indCb);
 }
 
-zdo_status_t zb_mgmtLeaveReq(u16 dstNwkAddr, zdo_mgmt_leave_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_mgmtLeaveReq(uint16_t dstNwkAddr, zdo_mgmt_leave_req_t *pReq, uint8_t *seqNo,
 			     zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_TSN_LEN + EXT_ADDR_LEN + 1];
-	u8 flags = 0;
+	uint8_t pdu[ZBAPI_TSN_LEN + EXT_ADDR_LEN + 1];
+	uint8_t flags = 0;
 
 	if (pReq == NULL) {
 		return ZDO_INVALID_REQUEST;
@@ -352,11 +352,11 @@ zdo_status_t zb_mgmtLeaveReq(u16 dstNwkAddr, zdo_mgmt_leave_req_t *pReq, u8 *seq
 
 /* Mgmt_Permit_Joining_req. 0xFF means "enabled without time limit" and is
  * sent as the value the receiver uses for it (zdo.md 6.11). */
-zdo_status_t zb_mgmtPermitJoinReq(u16 dstNwkAddr, u8 permitJoinDuration, u8 tcSignificance,
-				  u8 *seqNo, zdo_callback indCb)
+zdo_status_t zb_mgmtPermitJoinReq(uint16_t dstNwkAddr, uint8_t permitJoinDuration, uint8_t tcSignificance,
+				  uint8_t *seqNo, zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_TSN_LEN + 2];
-	u8 duration = (permitJoinDuration == 0xFF) ? 0xFE : permitJoinDuration;
+	uint8_t pdu[ZBAPI_TSN_LEN + 2];
+	uint8_t duration = (permitJoinDuration == 0xFF) ? 0xFE : permitJoinDuration;
 	zdo_status_t st;
 
 	if (dstNwkAddr == NIB_NETWORK_ADDRESS()) {
@@ -387,10 +387,10 @@ zdo_status_t zb_mgmtPermitJoinReq(u16 dstNwkAddr, u8 permitJoinDuration, u8 tcSi
 
 #if ZB_ROUTER_ROLE || ZB_ED_ROLE
 static ev_timer_event_t *ownChannelEvt;
-static u32 ownChannelMask;
+static uint32_t ownChannelMask;
 
 /* TRUE when mask holds exactly one channel of 11..26. */
-static bool singleChannel(u32 mask)
+static bool singleChannel(uint32_t mask)
 {
 	return mask != 0 && (mask & (mask - 1)) == 0 &&
 	       (mask & ~ZB_TRANSCEIVER_ALL_CHANNELS_MASK) == 0;
@@ -406,12 +406,12 @@ static int ownChannelRun(void)
 	}
 #else
 	{
-		u8 ch = 0;
+		uint8_t ch = 0;
 
 		while (((ownChannelMask >> ch) & 1) == 0) {
 			ch++;
 		}
-		tl_zbMacChannelSet(ch);
+		zb_MacChannelSet(ch);
 		g_zbMacPib.phyChannelCur = ch;
 		g_zbNIB.txTotal = 0;
 		g_zbNIB.txFail = 0;
@@ -427,7 +427,7 @@ static int ownChannelCb(void *arg)
 	return zbi_timerNext(&ownChannelEvt, ownChannelRun());
 }
 
-static void ownChannelLater(u32 mask)
+static void ownChannelLater(uint32_t mask)
 {
 	ownChannelMask = mask;
 	if (!zbi_timerStart(&ownChannelEvt, ownChannelCb, ZBAPI_OWN_CHANNEL_MS)) {
@@ -436,12 +436,12 @@ static void ownChannelLater(u32 mask)
 }
 #endif
 
-zdo_status_t zb_mgmtNwkUpdateReq(u16 dstNwkAddr, zdo_mgmt_nwk_update_req_t *pReq, u8 *seqNo,
+zdo_status_t zb_mgmtNwkUpdateReq(uint16_t dstNwkAddr, zdo_mgmt_nwk_update_req_t *pReq, uint8_t *seqNo,
 				 zdo_callback indCb)
 {
-	u8 pdu[ZBAPI_ZDP_MAX];
-	u8 *p = pdu + ZBAPI_TSN_LEN;
-	u8 dur;
+	uint8_t pdu[ZBAPI_ZDP_MAX];
+	uint8_t *p = pdu + ZBAPI_TSN_LEN;
+	uint8_t dur;
 	zdo_status_t st;
 
 	if (pReq == NULL) {
@@ -464,7 +464,7 @@ zdo_status_t zb_mgmtNwkUpdateReq(u16 dstNwkAddr, zdo_mgmt_nwk_update_req_t *pReq
 			p = zbi_put16(p, pReq->nwk_manager_addr);
 		}
 	}
-	st = zdpSend(dstNwkAddr, MGMT_NWK_UPDATE_REQ_CLID, pdu, (u8)(p - pdu), seqNo, indCb);
+	st = zdpSend(dstNwkAddr, MGMT_NWK_UPDATE_REQ_CLID, pdu, (uint8_t)(p - pdu), seqNo, indCb);
 #if ZB_ROUTER_ROLE || ZB_ED_ROLE
 	if (st == ZDO_SUCCESS && dur == 0xFE) {
 		ownChannelLater(pReq->scan_ch);
@@ -475,7 +475,7 @@ zdo_status_t zb_mgmtNwkUpdateReq(u16 dstNwkAddr, zdo_mgmt_nwk_update_req_t *pReq
 
 /* ---- Device_annce and Parent_annce -------------------------------------- */
 
-u8 zb_zdoSendDevAnnance(void)
+uint8_t zb_zdoSendDevAnnance(void)
 {
 	zdo_devAnnounce();
 	return RET_OK;

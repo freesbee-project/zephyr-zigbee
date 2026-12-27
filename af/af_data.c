@@ -15,18 +15,18 @@
 
 /* An application copy: aps_data_ind_t, then the 16-bit ASDU length, then the
  * ASDU. Same layout as the reassembled data built by APS (aps.md 8.2). */
-#define IND_LEN_OFF  ((u16)sizeof(aps_data_ind_t))
-#define IND_ASDU_OFF ((u32)sizeof(aps_data_ind_t) + 2u)
+#define IND_LEN_OFF  ((uint16_t)sizeof(aps_data_ind_t))
+#define IND_ASDU_OFF ((uint32_t)sizeof(aps_data_ind_t) + 2u)
 
 /* Largest unfragmented payload: the APS request takes an 8-bit length. */
 #define AF_UNFRAG_MAX 255u
 
 /* Endpoint with number ep, or NULL. ZDO (0) is not in this table. */
-static af_endpoint_descriptor_t *epFind(u8 ep)
+static af_endpoint_descriptor_t *epFind(uint8_t ep)
 {
 	af_endpoint_descriptor_t *tbl = af_epDescriptorGet();
-	u8 n = af_availableEpNumGet();
-	u8 i;
+	uint8_t n = af_availableEpNumGet();
+	uint8_t i;
 
 	if (tbl == NULL || ep == ZDO_EP) {
 		return NULL;
@@ -41,7 +41,7 @@ static af_endpoint_descriptor_t *epFind(u8 ep)
 
 /* The endpoint takes a frame of this profile (af.md 4.3): its own profile,
  * the wildcard, or the Light Link profile; and it has a receive callback. */
-static bool profileOk(u16 profile, const af_endpoint_descriptor_t *d)
+static bool profileOk(uint16_t profile, const af_endpoint_descriptor_t *d)
 {
 	const af_simple_descriptor_t *sd = d->correspond_simple_desc;
 
@@ -55,12 +55,12 @@ static bool profileOk(u16 profile, const af_endpoint_descriptor_t *d)
 /* Event-buffer copy of an indication for one application endpoint. The
  * endpoint's receive callback takes ownership. FALSE: no buffer. */
 static bool deliverCopy(const af_endpoint_descriptor_t *d, const aps_data_ind_t *src,
-			const u8 *asdu, u16 len)
+			const uint8_t *asdu, uint16_t len)
 {
 	aps_data_ind_t ind;
-	u8 *ev;
+	uint8_t *ev;
 
-	if (IND_ASDU_OFF + (u32)len > 0xFFFFu) {
+	if (IND_ASDU_OFF + (uint32_t)len > 0xFFFFu) {
 		return FALSE;
 	}
 	ind = *src;
@@ -78,12 +78,12 @@ static bool deliverCopy(const af_endpoint_descriptor_t *d, const aps_data_ind_t 
 
 /* Application delivery by destination endpoint (af.md 4.3). 0xFF goes to
  * every matching application endpoint; the rest stop when memory runs out. */
-static void deliverApp(const aps_data_ind_t *ind, const u8 *asdu, u16 len)
+static void deliverApp(const aps_data_ind_t *ind, const uint8_t *asdu, uint16_t len)
 {
 	af_endpoint_descriptor_t *tbl;
 	af_endpoint_descriptor_t *d;
-	u8 n;
-	u8 i;
+	uint8_t n;
+	uint8_t i;
 
 	tbl = af_epDescriptorGet();
 	n = af_availableEpNumGet();
@@ -109,19 +109,19 @@ static void deliverApp(const aps_data_ind_t *ind, const u8 *asdu, u16 len)
 /* The ASDU of a packet-buffer indication lies inside that buffer. */
 static bool asduInBuf(const zb_buf_t *buf, const aps_data_ind_t *ind)
 {
-	const u8 *start = buf->buf;
-	const u8 *end = buf->buf + ZB_BUF_SIZE;
+	const uint8_t *start = buf->buf;
+	const uint8_t *end = buf->buf + ZB_BUF_SIZE;
 
 	return ind->asdu >= start && ind->asdu <= end &&
-	       (u32)ind->asduLength <= (u32)(end - ind->asdu);
+	       (uint32_t)ind->asduLength <= (uint32_t)(end - ind->asdu);
 }
 
 /* Data request (af.md 2). */
-u8 af_dataSend(u8 srcEp, epInfo_t *pDstEpInfo, u16 clusterId, u16 cmdPldLen, u8 *cmdPld, u8 *apsCnt)
+uint8_t af_dataSend(uint8_t srcEp, epInfo_t *pDstEpInfo, uint16_t clusterId, uint16_t cmdPldLen, uint8_t *cmdPld, uint8_t *apsCnt)
 {
 	aps_data_req_t req;
-	u8 mode;
-	u8 cnt;
+	uint8_t mode;
+	uint8_t cnt;
 	bool frag;
 
 	/* The counter is new even when the request is refused (af.md 2.1). */
@@ -154,7 +154,7 @@ u8 af_dataSend(u8 srcEp, epInfo_t *pDstEpInfo, u16 clusterId, u16 cmdPldLen, u8 
 	if (mode != APS_DSTADDR_EP_NOTPRESETNT) {
 		/* Both unions begin with the short address and the extended one. */
 		memcpy(&req.aps_addr, &pDstEpInfo->dstAddr,
-		       mode == APS_LONG_DSTADDR_WITHEP ? sizeof(addrExt_t) : sizeof(u16));
+		       mode == APS_LONG_DSTADDR_WITHEP ? sizeof(addrExt_t) : sizeof(uint16_t));
 		if (mode != APS_SHORT_GROUPADDR_NOEP) {
 			req.aps_addr.dst_endpoint = pDstEpInfo->dstEp;
 		}
@@ -178,9 +178,9 @@ u8 af_dataSend(u8 srcEp, epInfo_t *pDstEpInfo, u16 clusterId, u16 cmdPldLen, u8 
 		return 6;
 	}
 	/* Sent as an ordinary frame, without the extended header. */
-	req.tx_options &= (u8)~APS_TX_OPT_FRAG_PERMITTED;
-	req.asdu_length = (u8)cmdPldLen;
-	return apsDataRequest(&req, cmdPld, (u8)cmdPldLen);
+	req.tx_options &= (uint8_t)~APS_TX_OPT_FRAG_PERMITTED;
+	req.asdu_length = (uint8_t)cmdPldLen;
+	return apsDataRequest(&req, cmdPld, (uint8_t)cmdPldLen);
 }
 
 /* Confirm (af.md 3). arg is an event buffer, freed here. */
@@ -200,7 +200,7 @@ void af_dataCnfHandler(void *arg)
 	if (d != NULL && d->cb_cnf != NULL) {
 		d->cb_cnf(arg);
 	}
-	ev_buf_free((u8 *)arg);
+	ev_buf_free((uint8_t *)arg);
 }
 
 /* Indication (af.md 4). arg is a packet buffer whose start is the
@@ -220,7 +220,7 @@ void af_aps_data_entry(void *arg)
 		if (ind->dst_ep != ZDO_EP) {
 			deliverApp(ind, ind->asdu, ind->asduLength);
 		}
-		ev_buf_free((u8 *)arg);
+		ev_buf_free((uint8_t *)arg);
 		return;
 	}
 
@@ -252,7 +252,7 @@ void af_aps_data_fragment_entry(void *arg)
 	}
 	if (ind->dst_ep != ZDO_EP && ind->dst_ep != AF_BROADCAST_EP &&
 	    ind->dst_addr_mode != APS_SHORT_GROUPADDR_NOEP &&
-	    zbi_get16((const u8 *)arg + IND_LEN_OFF) == ind->asduLength) {
+	    zbi_get16((const uint8_t *)arg + IND_LEN_OFF) == ind->asduLength) {
 		d = epFind(ind->dst_ep);
 	}
 	if (d != NULL && profileOk(ind->profile_id, d)) {
@@ -262,5 +262,5 @@ void af_aps_data_fragment_entry(void *arg)
 		d->cb_rx(arg);
 		return;
 	}
-	ev_buf_free((u8 *)arg);
+	ev_buf_free((uint8_t *)arg);
 }

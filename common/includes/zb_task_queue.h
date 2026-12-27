@@ -26,8 +26,8 @@
 #define ZB_TASK_QUEUE_H
 
 
-#define	TL_ZBTASKQ_USERUSE_SIZE         32
-#define	TL_ZBTASKQ_STACKUSE_SIZE        16
+#define	ZB_ZBTASKQ_USERUSE_SIZE         32
+#define	ZB_ZBTASKQ_STACKUSE_SIZE        16
 
 enum {
     ZB_RET_OK,          /*!< status: success */
@@ -35,12 +35,12 @@ enum {
 };
 
 enum {
-    TL_Q_EV_TASK = 0,
-    TL_Q_MAC2NWK,
-    TL_Q_NWK2MAC,
-    TL_Q_HIGH2NWK,
-    TL_Q_NWK2HIGH,
-    TL_Q_TYPE_MAX
+    ZB_Q_EV_TASK = 0,
+    ZB_Q_MAC2NWK,
+    ZB_Q_NWK2MAC,
+    ZB_Q_HIGH2NWK,
+    ZB_Q_NWK2HIGH,
+    ZB_Q_TYPE_MAX
 };
 
 /**
@@ -52,39 +52,39 @@ enum {
 
    @return none.
  */
-typedef void (*tl_zb_callback_t)(void *arg);
+typedef void (*zb_callback_t)(void *arg);
 
-typedef struct tl_zb_task_s {
-    tl_zb_callback_t tlCb;
+typedef struct zb_task_s {
+    zb_callback_t tlCb;
     void *data;
-} tl_zb_task_t;
+} zb_task_t;
 
 typedef struct {
-    u8 wptr;
-    u8 rptr;
-    u8 rsv[2];
-    tl_zb_task_t evt[TL_ZBTASKQ_USERUSE_SIZE];
-} tl_zbtaskq_user_t;
+    uint8_t wptr;
+    uint8_t rptr;
+    uint8_t rsv[2];
+    zb_task_t evt[ZB_ZBTASKQ_USERUSE_SIZE];
+} zb_taskq_user_t;
 
 typedef struct {
-    tl_zb_task_t evt[TL_ZBTASKQ_STACKUSE_SIZE];
-    u8 wptr;
-    u8 rptr;
-    u8 used;
-    u8 resv;
-} tl_zbtaskq_stack_t;
+    zb_task_t evt[ZB_ZBTASKQ_STACKUSE_SIZE];
+    uint8_t wptr;
+    uint8_t rptr;
+    uint8_t used;
+    uint8_t resv;
+} zb_taskq_stack_t;
 
-#define	TL_QUEUE_HAS_SPACE(wptr, rptr, size)    ((wptr - rptr) < (size))
+#define	ZB_QUEUE_HAS_SPACE(wptr, rptr, size)    ((wptr - rptr) < (size))
 
-extern u8 ZB_TASKQ_USERUSE_SIZE;
-extern tl_zbtaskq_user_t taskQ_user;
+extern uint8_t ZB_TASKQ_USERUSE_SIZE;
+extern zb_taskq_user_t taskQ_user;
 
 /**
    Initialize scheduler subsystem.
  */
 void zb_sched_init(void);
 
-void tl_zbTaskProcedure(void);
+void zb_TaskProcedure(void);
 
 /**
   * @brief       get the valid task from task quenue list
@@ -93,7 +93,7 @@ void tl_zbTaskProcedure(void);
   *
   * @return      the pointer to the task list
   */
-tl_zb_task_t *tl_zbTaskQPop(u8 idx, tl_zb_task_t *taskInfo);
+zb_task_t *zb_TaskQPop(uint8_t idx, zb_task_t *taskInfo);
 
 /**
   * @brief       push task to task list
@@ -104,13 +104,13 @@ tl_zb_task_t *tl_zbTaskQPop(u8 idx, tl_zb_task_t *taskInfo);
   *
   * @return      the status
   */
-u8 tl_zbTaskQPush(u8 idx, tl_zb_task_t *task);
+uint8_t zb_TaskQPush(uint8_t idx, zb_task_t *task);
 
 #if 0
-u8 my_tl_zbPrimitivePost(u8 layerQ, u8 primitive, void *arg, u32 line, char *file);
-#define tl_zbPrimitivePost(layerQ, primitive, arg)      my_tl_zbPrimitivePost(layerQ, primitive, arg, __LINE__, __FILE__)
+uint8_t my_tl_zbPrimitivePost(uint8_t layerQ, uint8_t primitive, void *arg, uint32_t line, char *file);
+#define zb_PrimitivePost(layerQ, primitive, arg)      my_tl_zbPrimitivePost(layerQ, primitive, arg, __LINE__, __FILE__)
 #else
-u8 tl_zbPrimitivePost(u8 layerQ, u8 primitive, void *arg);
+uint8_t zb_PrimitivePost(uint8_t layerQ, uint8_t primitive, void *arg);
 #endif
 
 /**
@@ -122,11 +122,11 @@ u8 tl_zbPrimitivePost(u8 layerQ, u8 primitive, void *arg);
   *
   * @return      the status
   */
-u8 tl_zbTaskPost(tl_zb_callback_t func, void *arg);
-#define	TL_SCHEDULE_TASK        tl_zbTaskPost
+uint8_t zb_TaskPost(zb_callback_t func, void *arg);
+#define	ZB_SCHEDULE_TASK        zb_TaskPost
 
-u8 zb_isTaskDone(void);
-u8 tl_zbUserTaskQNum(void);
+uint8_t zb_isTaskDone(void);
+uint8_t zb_UserTaskQNum(void);
 void secondClockStop(void);
 
 #endif /* ZB_TASK_QUEUE_H */

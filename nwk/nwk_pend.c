@@ -17,10 +17,10 @@
 
 typedef struct {
 	zb_buf_t *buf; /* NULL when the place is free */
-	u32 seq;       /* arrival order */
-	u16 dst;       /* NWK destination */
-	u16 macSrc;    /* MAC sender of a relayed frame */
-	u8 age;        /* s waited */
+	uint32_t seq;       /* arrival order */
+	uint16_t dst;       /* NWK destination */
+	uint16_t macSrc;    /* MAC sender of a relayed frame */
+	uint8_t age;        /* s waited */
 	bool relayed;  /* not an own frame */
 } _attribute_aligned_(4) pend_t;
 
@@ -29,7 +29,7 @@ typedef struct {
 typedef char pendRoom[sizeof(nwk_frame_t) <= sizeof(zb_mscp_data_req_t) + NWK_OWN_HDR_MAX ? 1 : -1];
 
 static pend_t pend[PEND_NUM];
-static u32 pendSeq;
+static uint32_t pendSeq;
 
 /* Frees the place and gives back its frame. */
 static void pendTake(pend_t *p, nwk_frame_t *f)
@@ -41,11 +41,11 @@ static void pendTake(pend_t *p, nwk_frame_t *f)
 
 /* Ends the wait of one frame with status. A relayed frame is reported to its
  * source when no route was found; an own frame gets its confirm. */
-static void pendComplete(pend_t *p, u8 status, bool report)
+static void pendComplete(pend_t *p, uint8_t status, bool report)
 {
 	nwk_frame_t f;
 	bool relayed = p->relayed;
-	u16 dst = p->dst;
+	uint16_t dst = p->dst;
 
 	pendTake(p, &f);
 	if (relayed && report) {
@@ -54,15 +54,15 @@ static void pendComplete(pend_t *p, u8 status, bool report)
 	nwk_txDone(f.buf, f.handle, status, dst, ZBI_ADDR_NONE, !relayed);
 }
 
-bool nwk_pendAdd(nwk_frame_t *f, bool relayed, u16 macSrc)
+bool nwk_pendAdd(nwk_frame_t *f, bool relayed, uint16_t macSrc)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < PEND_NUM; i++) {
 		pend_t *p = &pend[i];
 
 		if (p->buf == NULL) {
-			u8 *end = tl_bufInitalloc(f->buf, f->len);
+			uint8_t *end = zb_bufInitalloc(f->buf, f->len);
 
 			/* No frame that was received or built is this long. */
 			if (end < f->buf->buf + sizeof *f) {
@@ -86,16 +86,16 @@ bool nwk_pendAdd(nwk_frame_t *f, bool relayed, u16 macSrc)
 /* The route to dst exists: send the frames that waited for it, in order of
  * arrival. Frames queued again meanwhile (no usable next hop yet) are not
  * taken again here. */
-void nwk_pendRouteFound(u16 dst)
+void nwk_pendRouteFound(uint16_t dst)
 {
-	u32 limit = pendSeq;
+	uint32_t limit = pendSeq;
 
 	for (;;) {
 		pend_t *best = NULL;
 		nwk_frame_t f;
 		bool relayed;
-		u16 macSrc;
-		u8 i;
+		uint16_t macSrc;
+		uint8_t i;
 
 		for (i = 0; i < PEND_NUM; i++) {
 			pend_t *p = &pend[i];
@@ -116,9 +116,9 @@ void nwk_pendRouteFound(u16 dst)
 }
 
 /* The discovery for dst failed: every frame waiting for it fails. */
-void nwk_pendRouteFailed(u16 dst)
+void nwk_pendRouteFailed(uint16_t dst)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < PEND_NUM; i++) {
 		pend_t *p = &pend[i];
@@ -132,7 +132,7 @@ void nwk_pendRouteFailed(u16 dst)
 /* Leave or reset: the frames are not sent; own frames are confirmed. */
 void nwk_pendClear(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < PEND_NUM; i++) {
 		if (pend[i].buf != NULL) {
@@ -143,7 +143,7 @@ void nwk_pendClear(void)
 
 void nwk_pendSecondTick(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < PEND_NUM; i++) {
 		pend_t *p = &pend[i];

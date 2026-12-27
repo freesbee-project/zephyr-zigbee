@@ -40,7 +40,7 @@ static void panNotify(void)
 	zb_buf_t *buf = zb_buf_allocate();
 
 	if (buf != NULL) {
-		tl_zbNwkNlmeNwkStatusInd(buf, 0, NWK_COMMAND_STATUS_PAN_IDENTIFIER_UPDATE);
+		zb_NwkNlmeNwkStatusInd(buf, 0, NWK_COMMAND_STATUS_PAN_IDENTIFIER_UPDATE);
 	}
 }
 #endif
@@ -92,9 +92,9 @@ static int panChgCb(void *arg)
 }
 
 /* Adopt newPan after nwkBroadcastDeliveryTime. */
-static void panChangeSchedule(u16 newPan)
+static void panChangeSchedule(uint16_t newPan)
 {
-	u32 ms = g_zbNIB.nwkBroadcastDeliveryTime;
+	uint32_t ms = g_zbNIB.nwkBroadcastDeliveryTime;
 
 	if (ms == 0) {
 		ms = NWK_BROADCAST_DELIVERY_TIME;
@@ -109,9 +109,9 @@ static void panChangeSchedule(u16 newPan)
  * is taken only from the manager. */
 void nwk_updateCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	u16 newPan = cmd->nwkUpdate.newPanId;
-	u8 updateId = cmd->nwkUpdate.updateId;
-	u16 accept = zdo_af_get_accept_nwk_update_pan_id();
+	uint16_t newPan = cmd->nwkUpdate.newPanId;
+	uint8_t updateId = cmd->nwkUpdate.updateId;
+	uint16_t accept = zdo_af_get_accept_nwk_update_pan_id();
 	bool fromManager = (rx->hdr.srcAddr == g_zbNIB.managerAddr);
 	bool ok = cmd->nwkUpdate.options.updateCmdId == 0 &&
 		  cmd->nwkUpdate.options.updateInfoCnt == 1 &&
@@ -131,7 +131,7 @@ void nwk_updateCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 	panChangeSchedule(newPan);
 }
 
-void nwk_updateDone(zb_buf_t *buf, u8 status)
+void nwk_updateDone(zb_buf_t *buf, uint8_t status)
 {
 	(void)status;
 	zb_buf_free(buf);
@@ -141,10 +141,10 @@ void nwk_updateDone(zb_buf_t *buf, u8 status)
 
 /* ---- state -------------------------------------------------------------- */
 
-static u32 startSec;               /* start of operation, for nwk_localConflict */
+static uint32_t startSec;               /* start of operation, for nwk_localConflict */
 static ev_timer_event_t *rptTimer; /* network status 0x0D after its jitter */
 static bool rptPending;
-static u16 rptAddr;
+static uint16_t rptAddr;
 static ev_timer_event_t *panWinTimer; /* window of the PAN ID conflict */
 static bool panReported;              /* a report of the PAN ID conflict was sent */
 static bool panSeenTwice;             /* the conflict is confirmed */
@@ -152,7 +152,7 @@ static bool panSeenTwice;             /* the conflict is confirmed */
 /* Ignored in the first nwkBroadcastDeliveryTime of operation. */
 static bool windowOpen(void)
 {
-	u32 secs = (g_zbNIB.nwkBroadcastDeliveryTime + 999u) / 1000u;
+	uint32_t secs = (g_zbNIB.nwkBroadcastDeliveryTime + 999u) / 1000u;
 
 	return (zbi_uptimeSeconds() - startSec) < secs;
 }
@@ -181,7 +181,7 @@ static void panClear(void)
 static void conflictOwn(void)
 {
 #if !ZB_COORDINATOR_ROLE
-	u16 addr = tl_zbNwkStochasticAddrCal();
+	uint16_t addr = zb_NwkStochasticAddrCal();
 
 	g_zbNIB.nwkAddr = addr;
 	g_zbMacPib.shortAddress = addr;
@@ -192,14 +192,14 @@ static void conflictOwn(void)
 /* Conflict with an end device child: a new address is chosen and sent in an
  * unsolicited rejoin response to the old address. The response goes first,
  * because the old address still selects a sleepy child for it. */
-static void conflictChild(tl_zb_normal_neighbor_entry_t *c)
+static void conflictChild(zb_normal_neighbor_entry_t *c)
 {
-	u16 oldAddr = nwk_nbShort(c);
-	u16 newAddr = tl_zbNwkStochasticAddrCal();
-	u8 ext[EXT_ADDR_LEN];
+	uint16_t oldAddr = nwk_nbShort(c);
+	uint16_t newAddr = zb_NwkStochasticAddrCal();
+	uint8_t ext[EXT_ADDR_LEN];
 	nwkCmd_t cmd;
 	nwk_frame_t f;
-	u16 ref;
+	uint16_t ref;
 
 	nwk_nbExt(c, ext);
 	nwk_cmdClear(&cmd, NWK_CMD_REJOIN_RESPONSE);
@@ -211,15 +211,15 @@ static void conflictChild(tl_zb_normal_neighbor_entry_t *c)
 	}
 	nwk_frameTransmit(&f, oldAddr);
 	/* The pair is known, so the address map takes the new address. */
-	(void)tl_zbNwkAddrMapAdd(newAddr, ext, &ref);
+	(void)zb_NwkAddrMapAdd(newAddr, ext, &ref);
 	nwk_neighborStore(c);
 }
 
 /* Applies the handling for a conflict on addr: the own address, a child, or
  * any other device, whose routes and route records are deleted. */
-static void conflictApply(u16 addr)
+static void conflictApply(uint16_t addr)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	if (addr == NIB_NETWORK_ADDRESS()) {
 		conflictOwn();
@@ -239,7 +239,7 @@ static void conflictApply(u16 addr)
 
 /* Sends the report now; a broadcast goes to 0xFFFD (forceSeqNum: sequence
  * number 0, as GP requires). Without a buffer nothing happens. */
-void tl_zbNwkAddrConflictStatusSend(u16 dstAddr, u16 statusAddr, u8 forceSeqNum)
+void zb_NwkAddrConflictStatusSend(uint16_t dstAddr, uint16_t statusAddr, uint8_t forceSeqNum)
 {
 	nwk_hdr_t h;
 	nwk_frame_t f;
@@ -264,7 +264,7 @@ static void reportFire(void)
 		return;
 	}
 	rptPending = FALSE;
-	tl_zbNwkAddrConflictStatusSend(NWK_BROADCAST_RX_ON_WHEN_IDLE, rptAddr, 0);
+	zb_NwkAddrConflictStatusSend(NWK_BROADCAST_RX_ON_WHEN_IDLE, rptAddr, 0);
 }
 
 static int rptRun(void)
@@ -281,7 +281,7 @@ static int rptCb(void *arg)
 
 /* The report for addr after a random delay. Another address still waiting
  * is sent at once. */
-static void reportLater(u16 addr)
+static void reportLater(uint16_t addr)
 {
 	if (rptPending && rptAddr == addr) {
 		return;
@@ -291,11 +291,11 @@ static void reportLater(u16 addr)
 	}
 	rptAddr = addr;
 	rptPending = TRUE;
-	zbi_timerStart(&rptTimer, rptCb, 1u + (u32)(zb_random() % CONFLICT_REPORT_JITTER_MS));
+	zbi_timerStart(&rptTimer, rptCb, 1u + (uint32_t)(zb_random() % CONFLICT_REPORT_JITTER_MS));
 }
 
 /* A received report for addr: our own pending report for it is cancelled. */
-static void reportCancel(u16 addr)
+static void reportCancel(uint16_t addr)
 {
 	if (rptPending && rptAddr == addr) {
 		rptPending = FALSE;
@@ -305,10 +305,10 @@ static void reportCancel(u16 addr)
 
 /* Detection (nwk-join.md 10). TRUE: handling has begun and arg is taken
  * over. FALSE: arg is still the caller's. */
-bool tl_zbNwkAddrConflictDetect(void *arg, u16 nwkAddr, addrExt_t ieeeAddr)
+bool zb_NwkAddrConflictDetect(void *arg, uint16_t nwkAddr, addrExt_t ieeeAddr)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 ext[EXT_ADDR_LEN];
+	zb_normal_neighbor_entry_t *e;
+	uint8_t ext[EXT_ADDR_LEN];
 	bool conflict = FALSE;
 
 	if (g_zbNIB.uniqueAddr || nwkAddr == 0 || ZB_IS_64BIT_ADDR_ZERO(ieeeAddr)) {
@@ -336,10 +336,10 @@ bool tl_zbNwkAddrConflictDetect(void *arg, u16 nwkAddr, addrExt_t ieeeAddr)
 
 /* A received network status 0x0D: the address is in the first two octets
  * of the buffer. The handling applies without a new report. */
-void tl_zbNwkStatusAddrConflictInd(void *arg)
+void zb_NwkStatusAddrConflictInd(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
-	u16 addr;
+	uint16_t addr;
 
 	if (buf == NULL) {
 		return;
@@ -357,7 +357,7 @@ void tl_zbNwkStatusAddrConflictInd(void *arg)
  * (nwk-join.md 10). */
 void nwk_localConflict(void)
 {
-	u16 own = NIB_NETWORK_ADDRESS();
+	uint16_t own = NIB_NETWORK_ADDRESS();
 
 	if (g_zbNIB.uniqueAddr || own == 0 || windowOpen()) {
 		return;
@@ -370,15 +370,15 @@ void nwk_localConflict(void)
 
 /* A PAN ID for the network that no listed PAN ID and not the current one
  * uses; 0 when none was found. */
-static u16 panIdPick(const u16 *avoid, u8 n)
+static uint16_t panIdPick(const uint16_t *avoid, uint8_t n)
 {
-	u8 tries;
-	u8 i;
-	u16 cand;
+	uint8_t tries;
+	uint8_t i;
+	uint16_t cand;
 	bool bad;
 
 	for (tries = 0; tries < PAN_PICK_TRIES; tries++) {
-		cand = (u16)(1u + zb_random() % 0xFFFEu);
+		cand = (uint16_t)(1u + zb_random() % 0xFFFEu);
 		bad = (cand == g_zbNIB.panId);
 		for (i = 0; i < n && !bad; i++) {
 			bad = (avoid[i] == cand);
@@ -392,12 +392,12 @@ static u16 panIdPick(const u16 *avoid, u8 n)
 
 /* The manager's choice: new PAN ID, update ID, broadcast on the old PAN, then
  * the change after nwkBroadcastDeliveryTime. The application may refuse. */
-static void panManagerStart(const u16 *avoid, u8 n)
+static void panManagerStart(const uint16_t *avoid, uint8_t n)
 {
 	nwkCmd_t cmd;
 	nwk_frame_t f;
 	nwkCmd_nwkUpdate_t upd;
-	u16 newPan = panIdPick(avoid, n);
+	uint16_t newPan = panIdPick(avoid, n);
 
 	if (newPan == 0) {
 		panConflictReset();
@@ -408,7 +408,7 @@ static void panManagerStart(const u16 *avoid, u8 n)
 	upd.newPanId = newPan;
 	upd.options.updateInfoCnt = 1;
 	upd.options.updateCmdId = 0;
-	upd.updateId = (u8)(g_zbNIB.updateId + 1u);
+	upd.updateId = (uint8_t)(g_zbNIB.updateId + 1u);
 	if (zdoAppIndCbLst != NULL && zdoAppIndCbLst->zdpNwkUpdateIndCb != NULL &&
 	    !zdoAppIndCbLst->zdpNwkUpdateIndCb(&upd)) {
 		panConflictReset();
@@ -428,13 +428,13 @@ static void panManagerStart(const u16 *avoid, u8 n)
 }
 
 /* Network report to the manager, route discovery allowed. */
-static void panReportSend(const u16 *ids, u8 n)
+static void panReportSend(const uint16_t *ids, uint8_t n)
 {
-	u8 list[2 * PANID_TABLE_SIZE];
+	uint8_t list[2 * PANID_TABLE_SIZE];
 	nwkCmd_t cmd;
 	nwk_hdr_t h;
 	nwk_frame_t f;
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < n; i++) {
 		zbi_put16(list + 2 * i, ids[i]);
@@ -451,9 +451,9 @@ static void panReportSend(const u16 *ids, u8 n)
 	}
 }
 
-static void panIdKnown(u16 panId)
+static void panIdKnown(uint16_t panId)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < g_zbNwkCtx.known_panids_cnt; i++) {
 		if (g_zbNwkCtx.known_panids[i] == panId) {
@@ -462,13 +462,13 @@ static void panIdKnown(u16 panId)
 	}
 	if (i < PANID_TABLE_SIZE) {
 		g_zbNwkCtx.known_panids[i] = panId;
-		g_zbNwkCtx.known_panids_cnt = (u8)(i + 1);
+		g_zbNwkCtx.known_panids_cnt = (uint8_t)(i + 1);
 	}
 }
 
 /* Another PAN heard while the conflict is being confirmed: the report names
  * them all, so that the manager avoids them (R22 3.6.1.13.1). */
-void nwk_panIdHeard(u16 panId)
+void nwk_panIdHeard(uint16_t panId)
 {
 	if (g_zbNwkCtx.panIdConflict && !panReported) {
 		panIdKnown(panId);
@@ -479,9 +479,9 @@ void nwk_panIdHeard(u16 panId)
  * which a report is not repeated. */
 static int panWinRun(void)
 {
-	u16 known[PANID_TABLE_SIZE];
-	u8 n = g_zbNwkCtx.known_panids_cnt;
-	u8 i;
+	uint16_t known[PANID_TABLE_SIZE];
+	uint8_t n = g_zbNwkCtx.known_panids_cnt;
+	uint8_t i;
 
 	if (!panSeenTwice || panReported || !g_zbNwkCtx.joined || g_zbNwkCtx.panidUpdateRecv) {
 		panConflictReset();
@@ -510,7 +510,7 @@ static int panWinCb(void *arg)
 
 /* A beacon with our PAN ID and another extended PAN ID (nwk-join.md 11). The
  * first one asks for beacons; the conflict acts only on the second. */
-void nwk_panIdBeacon(u16 panId, const u8 *extPanId)
+void nwk_panIdBeacon(uint16_t panId, const uint8_t *extPanId)
 {
 	if (!g_zbNwkCtx.joined || g_zbNwkCtx.panidUpdateRecv || panReported ||
 	    panId != g_zbNIB.panId || ZB_64BIT_ADDR_CMP(extPanId, g_zbNIB.extPANId)) {
@@ -530,10 +530,10 @@ void nwk_panIdBeacon(u16 panId, const u8 *extPanId)
 /* Network report from a device (nwk-join.md 11). Only the manager acts. */
 void nwk_reportCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	u16 avoid[PANID_TABLE_SIZE + PAN_REPORT_MAX];
-	u8 n = cmd->nwkReport.options.reportInfoCnt;
-	u8 cnt = g_zbNwkCtx.known_panids_cnt;
-	u8 i;
+	uint16_t avoid[PANID_TABLE_SIZE + PAN_REPORT_MAX];
+	uint8_t n = cmd->nwkReport.options.reportInfoCnt;
+	uint8_t cnt = g_zbNwkCtx.known_panids_cnt;
+	uint8_t i;
 	bool ok = cmd->nwkReport.options.reportCmdId == 0 &&
 		  ZB_64BIT_ADDR_CMP(cmd->nwkReport.epid, g_zbNIB.extPANId) &&
 		  g_zbNIB.managerAddr == NIB_NETWORK_ADDRESS() && !g_zbNwkCtx.panidUpdateRecv;
@@ -578,7 +578,7 @@ void nwk_panIdStartCnf(zb_buf_t *buf)
 	g_zbMacPib.panId = g_zbNwkCtx.new_panid;
 	nwk_beaconPayloadUpdate();
 	panClear();
-	tl_zbNwkNlmeNwkStatusInd(buf, 0, NWK_COMMAND_STATUS_PAN_IDENTIFIER_UPDATE);
+	zb_NwkNlmeNwkStatusInd(buf, 0, NWK_COMMAND_STATUS_PAN_IDENTIFIER_UPDATE);
 }
 
 #endif /* ZB_ROUTER_ROLE */

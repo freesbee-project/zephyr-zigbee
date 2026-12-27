@@ -22,17 +22,17 @@
 
 typedef struct {
 	zdo_callback cb;
-	u8 tsn;
+	uint8_t tsn;
 } _attribute_aligned_(4) zdp_cbEntry_t;
 
 /* The first zdpCbNum entries are registered, the oldest first. */
 static zdp_cbEntry_t zdpCbTbl[ZDP_CB_NUM];
-static u8 zdpCbNum;
-static u8 zdpSeq;
+static uint8_t zdpCbNum;
+static uint8_t zdpSeq;
 
-static void zdpCbDrop(u8 tsn)
+static void zdpCbDrop(uint8_t tsn)
 {
-	u8 i, n = 0;
+	uint8_t i, n = 0;
 
 	for (i = 0; i < zdpCbNum; i++) {
 		if (zdpCbTbl[i].tsn != tsn) {
@@ -44,7 +44,7 @@ static void zdpCbDrop(u8 tsn)
 
 /* Registration of cb under tsn, which is not registered: when the table is
  * full the oldest one is replaced without a call. */
-static void zdpCbAdd(u8 tsn, zdo_callback cb)
+static void zdpCbAdd(uint8_t tsn, zdo_callback cb)
 {
 	if (zdpCbNum == ZDP_CB_NUM) {
 		zdpCbDrop(zdpCbTbl[0].tsn); /* the TSNs are distinct */
@@ -56,13 +56,13 @@ static void zdpCbAdd(u8 tsn, zdo_callback cb)
 
 /* ---- sequence numbers and sending ---------------------------------------- */
 
-u8 zdp_seqNext(void)
+uint8_t zdp_seqNext(void)
 {
 	return zdpSeq++;
 }
 
 /* A ZDP frame: endpoint 0 to endpoint 0 with an APS acknowledgement. */
-static void zdpInfoInit(epInfo_t *info, u8 mode, u16 dst)
+static void zdpInfoInit(epInfo_t *info, uint8_t mode, uint16_t dst)
 {
 	memset(info, 0, sizeof *info);
 	info->dstAddrMode = mode;
@@ -72,21 +72,21 @@ static void zdpInfoInit(epInfo_t *info, u8 mode, u16 dst)
 	info->txOptions = APS_TX_OPT_ACK_TX;
 }
 
-bool zdp_frameSend(u16 dst, u16 cluster, const u8 *payload, u8 len)
+bool zdp_frameSend(uint16_t dst, uint16_t cluster, const uint8_t *payload, uint8_t len)
 {
 	epInfo_t info;
-	u8 apsCnt = 0;
+	uint8_t apsCnt = 0;
 
 	zdpInfoInit(&info, APS_SHORT_DSTADDR_WITHEP, dst);
 	/* af_dataSend copies the payload; the caller keeps its memory. */
-	return af_dataSend(ZDO_EP, &info, cluster, len, (u8 *)payload, &apsCnt) == 0;
+	return af_dataSend(ZDO_EP, &info, cluster, len, (uint8_t *)payload, &apsCnt) == 0;
 }
 
 void zdo_send_req(zdo_zdp_req_t *req)
 {
 	epInfo_t info;
-	u8 pdu[ZDP_SEND_MAX];
-	u8 apsCnt = 0;
+	uint8_t pdu[ZDP_SEND_MAX];
+	uint8_t apsCnt = 0;
 
 	if (req == NULL || req->zdu == NULL || req->zduLen == 0 || req->zduLen > ZDP_SEND_MAX) {
 		return;
@@ -112,7 +112,7 @@ void zdo_send_req(zdo_zdp_req_t *req)
 	/* A Device_annce for another short address is sent with that address as
 	 * the NWK source (alias), sequence number 0 (zdo.md 5.1). */
 	if (req->cluster_id == DEVICE_ANNCE_CLID && req->zduLen >= 3) {
-		u16 announced = zbi_get16(pdu + 1);
+		uint16_t announced = zbi_get16(pdu + 1);
 
 		if (announced != NIB_NETWORK_ADDRESS()) {
 			info.useAlias = TRUE;
@@ -127,10 +127,10 @@ void zdo_send_req(zdo_zdp_req_t *req)
 
 /* A successful NWK_addr_rsp or IEEE_addr_rsp adds the pair to the address
  * map; a NWK_addr_rsp also releases the APS frames that wait for it. */
-static void addrRsp(u16 cluster, const u8 *zdp, u16 len)
+static void addrRsp(uint16_t cluster, const uint8_t *zdp, uint16_t len)
 {
 	addrExt_t ext;
-	u16 ref = 0;
+	uint16_t ref = 0;
 
 	if (zdp == NULL || len < ZDP_ADDR_RSP_MIN ||
 	    (cluster != NWK_ADDR_RSP_CLID && cluster != IEEE_ADDR_RSP_CLID)) {
@@ -138,22 +138,22 @@ static void addrRsp(u16 cluster, const u8 *zdp, u16 len)
 	}
 	if (cluster == NWK_ADDR_RSP_CLID) {
 		/* Checks the status itself; FALSE when nothing waited. */
-		(void)aps_nwkAddrRspReceived(zdp, (u8)len);
+		(void)aps_nwkAddrRspReceived(zdp, (uint8_t)len);
 	}
 	if (zdp[1] == 0) {
 		memcpy(ext, zdp + 2, sizeof(addrExt_t));
-		(void)tl_zbNwkAddrMapAdd(zbi_get16(zdp + 10), ext, &ref);
+		(void)zb_NwkAddrMapAdd(zbi_get16(zdp + 10), ext, &ref);
 	}
 }
 
 /* buf is the zdo_zdpDataInd_t the dispatcher built for the response; it
  * stays the dispatcher's and is passed to the registered callback as it is. */
-void zdp_cb_process(u16 tsn, void *buf)
+void zdp_cb_process(uint16_t tsn, void *buf)
 {
 	zdo_zdpDataInd_t *ind = (zdo_zdpDataInd_t *)buf;
 	zdo_callback cb = NULL;
-	u8 t = (u8)tsn;
-	u8 i;
+	uint8_t t = (uint8_t)tsn;
+	uint8_t i;
 
 	if (ind == NULL || ind->zpdu == NULL || ind->length < 1 || ind->zpdu[0] != t) {
 		return;
@@ -192,7 +192,7 @@ void zdo_remoteAddrNotify(void *buf)
  * broadcast. Silently omitted when no buffer is available. */
 void zdo_devAnnounce(void)
 {
-	u8 pdu[ZDP_DEV_ANNCE_LEN];
+	uint8_t pdu[ZDP_DEV_ANNCE_LEN];
 
 	pdu[0] = zdp_seqNext();
 	zbi_put16(pdu + 1, NIB_NETWORK_ADDRESS());

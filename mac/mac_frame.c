@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* MAC header parsing and building (mac.md 3.1, 3.3), the header size used by
- * the receive interrupt, and the receive filter (mac.md 4.1). tl_zbMacHdrSize
+ * the receive interrupt, and the receive filter (mac.md 4.1). zb_MacHdrSize
  * and zb_macDataFilter run in interrupt context: they are in RAM and read
  * nothing beyond the length they are given. */
 #include "mac_int.h"
@@ -15,7 +15,7 @@
 
 /* Octets of an address of the given mode; zero for none and for reserved.
  * Comparisons rather than a switch: a switch may use a table outside RAM. */
-static _attribute_ram_code_ u8 addrLen(u8 mode)
+static _attribute_ram_code_ uint8_t addrLen(uint8_t mode)
 {
 	if (mode == ZB_ADDR_16BIT_DEV_OR_BROADCAST) {
 		return MAC_SHORT_ADDR_FIELD_LEN;
@@ -27,9 +27,9 @@ static _attribute_ram_code_ u8 addrLen(u8 mode)
 }
 
 /* Equality of two extended addresses, without a library call. */
-static _attribute_ram_code_ bool extAddrEqual(const u8 *a, const u8 *b)
+static _attribute_ram_code_ bool extAddrEqual(const uint8_t *a, const uint8_t *b)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < MAC_EXT_ADDR_FIELD_LEN; i++) {
 		if (a[i] != b[i]) {
@@ -40,11 +40,11 @@ static _attribute_ram_code_ bool extAddrEqual(const u8 *a, const u8 *b)
 }
 
 /* Header length from the frame control field (mac.md 2.1). */
-_attribute_ram_code_ u8 tl_zbMacHdrSize(u16 frameCtrl)
+_attribute_ram_code_ uint8_t zb_MacHdrSize(uint16_t frameCtrl)
 {
-	u8 dstMode = MAC_FCF_DSTMODE(frameCtrl);
-	u8 srcMode = MAC_FCF_SRCMODE(frameCtrl);
-	u8 n = MAC_MIN_HDR_LEN;
+	uint8_t dstMode = MAC_FCF_DSTMODE(frameCtrl);
+	uint8_t srcMode = MAC_FCF_SRCMODE(frameCtrl);
+	uint8_t n = MAC_MIN_HDR_LEN;
 
 	if (dstMode != ZB_ADDR_NO_ADDR) {
 		n += MAC_PAN_FIELD_LEN + addrLen(dstMode);
@@ -59,7 +59,7 @@ _attribute_ram_code_ u8 tl_zbMacHdrSize(u16 frameCtrl)
 }
 
 /* Reads an address of the given mode; returns the octet after it. */
-static const u8 *readAddr(tl_zb_addr_t *a, const u8 *p, u8 mode)
+static const uint8_t *readAddr(zb_addr_t *a, const uint8_t *p, uint8_t mode)
 {
 	if (mode == ZB_ADDR_16BIT_DEV_OR_BROADCAST) {
 		a->shortAddr = zbi_get16(p);
@@ -69,14 +69,14 @@ static const u8 *readAddr(tl_zb_addr_t *a, const u8 *p, u8 mode)
 	return p + addrLen(mode);
 }
 
-bool mac_hdrParse(mac_hdr_t *h, const u8 *frame, u8 len)
+bool mac_hdrParse(mac_hdr_t *h, const uint8_t *frame, uint8_t len)
 {
-	u16 fcf;
-	u8 n;
-	u8 dstMode;
-	u8 srcMode;
+	uint16_t fcf;
+	uint8_t n;
+	uint8_t dstMode;
+	uint8_t srcMode;
 	bool compressed;
-	const u8 *p;
+	const uint8_t *p;
 
 	if (len < MAC_MIN_HDR_LEN) {
 		return FALSE;
@@ -87,7 +87,7 @@ bool mac_hdrParse(mac_hdr_t *h, const u8 *frame, u8 len)
 	if (dstMode == MAC_ADDR_RESERVED || srcMode == MAC_ADDR_RESERVED) {
 		return FALSE;
 	}
-	n = tl_zbMacHdrSize(fcf);
+	n = zb_MacHdrSize(fcf);
 	if (len < n) {
 		return FALSE;
 	}
@@ -120,11 +120,11 @@ bool mac_hdrParse(mac_hdr_t *h, const u8 *frame, u8 len)
 	return TRUE;
 }
 
-u8 mac_hdrWrite(u8 *out, u16 fcf, u8 seq, u16 dstPan, u16 srcPan, const addr_t *dst)
+uint8_t mac_hdrWrite(uint8_t *out, uint16_t fcf, uint8_t seq, uint16_t dstPan, uint16_t srcPan, const addr_t *dst)
 {
-	u8 dstMode = MAC_FCF_DSTMODE(fcf);
-	u8 srcMode = MAC_FCF_SRCMODE(fcf);
-	u8 *p = zbi_put16(out, fcf);
+	uint8_t dstMode = MAC_FCF_DSTMODE(fcf);
+	uint8_t srcMode = MAC_FCF_SRCMODE(fcf);
+	uint8_t *p = zbi_put16(out, fcf);
 
 	*p++ = seq;
 	if (dstMode != ZB_ADDR_NO_ADDR) {
@@ -147,28 +147,28 @@ u8 mac_hdrWrite(u8 *out, u16 fcf, u8 seq, u16 dstPan, u16 srcPan, const addr_t *
 			p = zbi_put16(p, g_zbMacPib.shortAddress);
 		}
 	}
-	return (u8)(p - out);
+	return (uint8_t)(p - out);
 }
 
 /* zbi_get16 for the filter, which runs in the radio interrupt from RAM. */
-static inline u16 filterGet16(const u8 *p)
+static inline uint16_t filterGet16(const uint8_t *p)
 {
-	return (u16)(p[0] | ((u16)p[1] << 8));
+	return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 
 /* Receive filter, mac.md 4.1, row by row. Returns the address of the source
  * address field, or NULL. */
-_attribute_ram_code_ u8 *zb_macDataFilter(u8 *macPld, u8 len, u8 *needDrop, u8 *ackPkt)
+_attribute_ram_code_ uint8_t *zb_macDataFilter(uint8_t *macPld, uint8_t len, uint8_t *needDrop, uint8_t *ackPkt)
 {
-	u16 fcf;
-	u8 type;
-	u8 dstMode;
-	u8 srcMode;
-	u8 *p;
-	u8 *dstPanField = NULL;
-	u8 *dstAddrField = NULL;
-	u8 *srcPanField = NULL;
-	u8 *srcAddrField = NULL;
+	uint16_t fcf;
+	uint8_t type;
+	uint8_t dstMode;
+	uint8_t srcMode;
+	uint8_t *p;
+	uint8_t *dstPanField = NULL;
+	uint8_t *dstAddrField = NULL;
+	uint8_t *srcPanField = NULL;
+	uint8_t *srcAddrField = NULL;
 
 	/* Length impossible. Nothing is read before this check. */
 	if (len < MAC_FILTER_MIN_LEN || len > MAC_FILTER_MAX_LEN) {
@@ -201,7 +201,7 @@ _attribute_ram_code_ u8 *zb_macDataFilter(u8 *macPld, u8 len, u8 *needDrop, u8 *
 
 	/* The header announced by the frame control field, plus the check
 	 * sequence, must fit in len. From here on every field lies inside len. */
-	if (len < tl_zbMacHdrSize(fcf) + MAC_FCS_FIELD_LEN) {
+	if (len < zb_MacHdrSize(fcf) + MAC_FCS_FIELD_LEN) {
 		goto drop;
 	}
 
@@ -244,7 +244,7 @@ _attribute_ram_code_ u8 *zb_macDataFilter(u8 *macPld, u8 len, u8 *needDrop, u8 *
 
 	/* Destination PAN: 0xFFFF or ours. */
 	{
-		u16 dstPan = filterGet16(dstPanField);
+		uint16_t dstPan = filterGet16(dstPanField);
 
 		if (dstPan != MAC_BCAST_SHORT && dstPan != g_zbMacPib.panId) {
 			goto drop;
@@ -253,7 +253,7 @@ _attribute_ram_code_ u8 *zb_macDataFilter(u8 *macPld, u8 len, u8 *needDrop, u8 *
 
 	/* Destination address: 0xFFFF or ours, or our extended address. */
 	if (dstMode == ZB_ADDR_16BIT_DEV_OR_BROADCAST) {
-		u16 dst = filterGet16(dstAddrField);
+		uint16_t dst = filterGet16(dstAddrField);
 
 		if (dst != MAC_BCAST_SHORT && dst != g_zbMacPib.shortAddress) {
 			goto drop;

@@ -43,36 +43,36 @@ enum {
 /* One object, so that one base address serves every member. Words first. */
 static struct {
 	/* Shared with the interrupts. */
-	volatile u32 txStart; /* transmit started */
-	volatile u32 txDone;  /* transmit interrupt, for the acknowledgement */
-	volatile u32 rnd;
-	u32 abortTick; /* main context */
-	volatile u8 state;
-	volatile u8 fail;
-	volatile u8 status; /* result for DONE */
-	volatile s8 rssi;   /* result for DONE */
-	volatile u8 seq;    /* of the frame in progress */
-	volatile u8 ackReq;
-	volatile u8 nb; /* channel assessments made in this attempt */
-	volatile u8 be; /* current back-off exponent */
+	volatile uint32_t txStart; /* transmit started */
+	volatile uint32_t txDone;  /* transmit interrupt, for the acknowledgement */
+	volatile uint32_t rnd;
+	uint32_t abortTick; /* main context */
+	volatile uint8_t state;
+	volatile uint8_t fail;
+	volatile uint8_t status; /* result for DONE */
+	volatile int8_t rssi;   /* result for DONE */
+	volatile uint8_t seq;    /* of the frame in progress */
+	volatile uint8_t ackReq;
+	volatile uint8_t nb; /* channel assessments made in this attempt */
+	volatile uint8_t be; /* current back-off exponent */
 	/* Main context only. */
-	u8 retry;  /* failed attempts of the frame so far */
-	u8 assess; /* channel assessments per attempt */
-	volatile u8 txHead;
-	volatile u8 txTail;
+	uint8_t retry;  /* failed attempts of the frame so far */
+	uint8_t assess; /* channel assessments per attempt */
+	volatile uint8_t txHead;
+	volatile uint8_t txTail;
 	bool abortGuard;
 } _attribute_aligned_(4) s_tx;
 
 static void mac_txAttemptStart(void);
 
 /* The entry of a free-running queue index. */
-static mac_genFrame_t *txEntry(u8 i)
+static mac_genFrame_t *txEntry(uint8_t i)
 {
 	return &g_txQueue[i & (MAC_TX_QUEUE_SIZE - 1)];
 }
 
 /* Pseudo-random numbers in interrupt context: drv_u32Rand is not RAM code. */
-static _attribute_ram_code_ u32 mac_rnd(void)
+static _attribute_ram_code_ uint32_t mac_rnd(void)
 {
 	s_tx.rnd ^= clock_time();
 	s_tx.rnd = s_tx.rnd * 1103515245u + 12345u;
@@ -82,7 +82,7 @@ static _attribute_ram_code_ u32 mac_rnd(void)
 /* A random number of back-off periods, as a delay in microseconds. */
 static _attribute_ram_code_ int mac_backoffUs(void)
 {
-	u32 slots = mac_rnd() & ((1u << s_tx.be) - 1u);
+	uint32_t slots = mac_rnd() & ((1u << s_tx.be) - 1u);
 
 	return slots ? (int)(slots * MAC_TX_UNIT_BACKOFF_US) : MAC_TX_ZERO_BACKOFF_US;
 }
@@ -93,7 +93,7 @@ static _attribute_ram_code_ int mac_backoffUs(void)
  * interrupt and from main context. */
 static _attribute_ram_code_ int mac_csmaStep(void)
 {
-	u32 r;
+	uint32_t r;
 	int d;
 
 	if (rf_performCCA() == PHY_CCA_IDLE) {
@@ -133,12 +133,12 @@ static _attribute_ram_code_ int mac_csmaTimerCb(void *p)
 /* Main context: start the timer for the delay returned by mac_csmaStep. */
 static void mac_csmaArm(int d)
 {
-	u32 r;
+	uint32_t r;
 
 	if (d < 0) {
 		return;
 	}
-	if (drv_hwTmr_set(TIMER_IDX_3, (u32)d, mac_csmaTimerCb, NULL) != HW_TIMER_SUCC) {
+	if (drv_hwTmr_set(TIMER_IDX_3, (uint32_t)d, mac_csmaTimerCb, NULL) != HW_TIMER_SUCC) {
 		ZB_EXCEPTION_POST(SYS_EXCEPTTION_ZB_MAC_TX_TIMER);
 		r = drv_disable_irq();
 		s_tx.fail = MAC_TXF_CCA;
@@ -151,7 +151,7 @@ static void mac_csmaArm(int d)
  * fresh count of assessments and the minimum exponent. */
 static void mac_txAttemptStart(void)
 {
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	s_tx.nb = 0;
 	s_tx.be = g_zbMacPib.minBe;
@@ -174,11 +174,11 @@ static void mac_txAttemptStart(void)
 /* Main context: hand the MAC's frame at the head of the queue to the
  * application as complete. The entry is removed first, so that the handler
  * may queue frames. */
-static void mac_txComplete(u8 status, s8 rssi)
+static void mac_txComplete(uint8_t status, int8_t rssi)
 {
 	mac_genFrame_t *e = txEntry(s_tx.txHead);
 	mac_txFrame_t f;
-	u32 r;
+	uint32_t r;
 
 	f.frame = e->buf;
 	f.len = e->psduLen;
@@ -206,7 +206,7 @@ static void mac_txComplete(u8 status, s8 rssi)
  * otherwise complete it with the failure. */
 static void mac_txAttemptFailed(void)
 {
-	u8 fail = s_tx.fail;
+	uint8_t fail = s_tx.fail;
 
 	if (s_tx.retry < g_zbMacPib.frameRetryNum) {
 		s_tx.retry++;
@@ -231,7 +231,7 @@ static void mac_txAttemptFailed(void)
 
 void mac_txInit(void)
 {
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	s_tx.state = MAC_TX_IDLE;
 	s_tx.txHead = 0;
@@ -261,12 +261,12 @@ bool mac_txInFlight(void)
 	return s_tx.state != MAC_TX_IDLE;
 }
 
-u8 mac_getTrxState(void)
+uint8_t mac_getTrxState(void)
 {
-	return (u8)s_tx.state;
+	return (uint8_t)s_tx.state;
 }
 
-bool tl_zbMacStateBusy(void)
+bool zb_MacStateBusy(void)
 {
 	return mac_txBusy() || g_zbMacCtx.indirectData || mac_mlmeScanning() || mac_mlmeAssocRxOn();
 }
@@ -277,7 +277,7 @@ void mac_rxStateUpdate(void)
 {
 	bool on = g_zbMacPib.rxOnWhenIdle || g_zbMacCtx.indirectData || mac_mlmeScanning() ||
 		  mac_mlmeAssocRxOn();
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	if (s_tx.state == MAC_TX_IDLE) {
 		rf_setTrxState(on ? RF_STATE_RX : RF_STATE_OFF);
@@ -290,16 +290,16 @@ void mac_rxStateUpdate(void)
  * first such frame to the head. FALSE: there is none. */
 static bool mac_txPickOwn(void)
 {
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 	bool found = FALSE;
-	u8 i;
+	uint8_t i;
 
 	for (i = s_tx.txHead; i != s_tx.txTail; i++) {
 		if (txEntry(i)->buf == g_zbMacCtx.txRawDataBuf) {
 			mac_genFrame_t own = *txEntry(i);
 
 			for (; i != s_tx.txHead; i--) {
-				*txEntry(i) = *txEntry((u8)(i - 1));
+				*txEntry(i) = *txEntry((uint8_t)(i - 1));
 			}
 			*txEntry(i) = own;
 			found = TRUE;
@@ -344,7 +344,7 @@ void mac_trigger_tx(void *arg)
  * of a frame whose result is known, and the start of the next frame. */
 void mac_txPoll(void)
 {
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	if (s_tx.state == MAC_TX_UNDERWAY && clock_time_exceed(s_tx.txStart, MAC_TX_IRQ_GUARD_US)) {
 		s_tx.state = MAC_TX_TIME_OUT;
@@ -380,11 +380,11 @@ void mac_txPoll(void)
 }
 
 /* Queue a frame. Transmission starts in a later pass of mac_txPoll. */
-u8 mac_txEnqueue(const mac_txFrame_t *f)
+uint8_t mac_txEnqueue(const mac_txFrame_t *f)
 {
 	mac_genFrame_t *e;
-	u8 st = MAC_SUCCESS;
-	u32 r;
+	uint8_t st = MAC_SUCCESS;
+	uint32_t r;
 
 	if (f->len > MAC_MAX_FRAME) {
 		return MAC_STA_FRAME_TOO_LONG;
@@ -396,7 +396,7 @@ u8 mac_txEnqueue(const mac_txFrame_t *f)
 	r = drv_disable_irq();
 	/* One entry stays free for the MAC's own buffer, so that a scan can send
 	 * its request while other frames wait for it to end. */
-	if ((u8)(s_tx.txTail - s_tx.txHead) >=
+	if ((uint8_t)(s_tx.txTail - s_tx.txHead) >=
 	    (f->frame == g_zbMacCtx.txRawDataBuf ? MAC_TX_QUEUE_SIZE : MAC_TX_QUEUE_SIZE - 1)) {
 		st = MAC_STA_NO_RESOURCES;
 	} else {
@@ -407,7 +407,7 @@ u8 mac_txEnqueue(const mac_txFrame_t *f)
 		e->fAck = (f->frame[0] & (MAC_FCF_ACKREQ & 0xff)) ? 1 : 0;
 		e->fFramePending = 0;
 		e->cnfStatus = f->kind;
-		e->txData = (u8 *)f->buf;
+		e->txData = (uint8_t *)f->buf;
 		e->pendingList = f->trans;
 		s_tx.txTail++;
 	}
@@ -418,9 +418,9 @@ u8 mac_txEnqueue(const mac_txFrame_t *f)
 
 /* Interrupt context: the acknowledgement of the frame in progress. Ignored
  * after its deadline, which the timeout in mac_txPoll decides. */
-_attribute_ram_code_ void mac_txAckReceived(u8 seq, bool pending, s8 rssi)
+_attribute_ram_code_ void mac_txAckReceived(uint8_t seq, bool pending, int8_t rssi)
 {
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	if (mac_txAckAwaited() && seq == s_tx.seq) {
 		s_tx.status = pending ? MAC_STA_FRAME_PENDING : MAC_SUCCESS;
@@ -442,7 +442,7 @@ _attribute_ram_code_ bool mac_txAckAwaited(void)
  * to the timeout or ignored. */
 _attribute_ram_code_ void zb_macDataSendHandler(void)
 {
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	if (s_tx.state == MAC_TX_UNDERWAY &&
 	    !clock_time_exceed(s_tx.txStart, MAC_TX_IRQ_GUARD_US)) {
@@ -460,11 +460,11 @@ _attribute_ram_code_ void zb_macDataSendHandler(void)
 
 /* ---- command frames in the reserved buffer ------------------------------- */
 
-u8 *mac_cmdFrameGet(void)
+uint8_t *mac_cmdFrameGet(void)
 {
 	zb_buf_t *b = (zb_buf_t *)g_zbMacCtx.txRawDataBuf;
-	u8 *frame = NULL;
-	u32 r = drv_disable_irq();
+	uint8_t *frame = NULL;
+	uint32_t r = drv_disable_irq();
 
 	if (b && !b->hdr.active) {
 		b->hdr.active = 1;
@@ -477,7 +477,7 @@ u8 *mac_cmdFrameGet(void)
 void mac_cmdFrameRelease(void)
 {
 	zb_buf_t *b = (zb_buf_t *)g_zbMacCtx.txRawDataBuf;
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	if (b) {
 		b->hdr.active = 0;
@@ -485,13 +485,13 @@ void mac_cmdFrameRelease(void)
 	drv_restore_irq(r);
 }
 
-u8 mac_cmdSend(u16 fcf, u16 dstPan, u16 srcPan, const addr_t *dst, const u8 *payload, u8 len,
-	       u8 kind, zb_buf_t *buf)
+uint8_t mac_cmdSend(uint16_t fcf, uint16_t dstPan, uint16_t srcPan, const addr_t *dst, const uint8_t *payload, uint8_t len,
+	       uint8_t kind, zb_buf_t *buf)
 {
-	u8 *frame = mac_cmdFrameGet();
+	uint8_t *frame = mac_cmdFrameGet();
 	mac_txFrame_t f;
-	u8 hl;
-	u8 st;
+	uint8_t hl;
+	uint8_t st;
 
 	if (!frame) {
 		return MAC_STA_TX_ACTIVE;
@@ -500,7 +500,7 @@ u8 mac_cmdSend(u16 fcf, u16 dstPan, u16 srcPan, const addr_t *dst, const u8 *pay
 	hl = mac_hdrWrite(frame, fcf,
 			  (kind == MAC_TXK_BEACON) ? g_zbMacPib.beaconSeqNum : g_zbMacPib.seqNum,
 			  dstPan, srcPan, dst);
-	if ((u16)hl + len > MAC_MAX_FRAME) {
+	if ((uint16_t)hl + len > MAC_MAX_FRAME) {
 		mac_cmdFrameRelease();
 		return MAC_STA_FRAME_TOO_LONG;
 	}

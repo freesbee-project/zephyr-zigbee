@@ -26,9 +26,9 @@
 static ev_timer_event_t *linkTimer;
 static bool linkOn; /* link status is to be sent periodically */
 
-static u32 linkPeriodMs(void)
+static uint32_t linkPeriodMs(void)
 {
-	return (u32)g_zbNIB.linkStatusPeriod * 1000u + (u32)zb_random() % LNK_JITTER_MS;
+	return (uint32_t)g_zbNIB.linkStatusPeriod * 1000u + (uint32_t)zb_random() % LNK_JITTER_MS;
 }
 
 /* One period: age the neighbours, then report. A period that is not joined does
@@ -49,16 +49,16 @@ static int linkTimerCb(void *arg)
 	return zbi_timerNext(&linkTimer, linkTimerRun());
 }
 
-void tl_zbNwkLinkStatusStop(void)
+void zb_NwkLinkStatusStop(void)
 {
 	linkOn = FALSE;
 	zbi_timerStop(&linkTimer);
 }
 
-void tl_zbNwkLinkStatusStart(void)
+void zb_NwkLinkStatusStart(void)
 {
-	tl_zbNwkLinkStatusStop();
-	tl_zbNwkSendLinkStatus();
+	zb_NwkLinkStatusStop();
+	zb_NwkSendLinkStatus();
 	if (g_zbNIB.linkStatusPeriod != 0) {
 		linkOn = TRUE;
 		nwk_linkSecondTick();
@@ -74,16 +74,16 @@ void nwk_linkSecondTick(void)
 }
 
 /* The router and coordinator neighbours with a measured link, ascending by
- * short address. Returns their number, at most TL_ZB_NEIGHBOR_TABLE_NUM. */
-static u8 lnkCollect(linkStatus_entry_t *list)
+ * short address. Returns their number, at most ZB_NEIGHBOR_TABLE_NUM. */
+static uint8_t lnkCollect(linkStatus_entry_t *list)
 {
-	u8 idx, cnt = tl_zbNeighborTableNumGet();
-	u8 n = 0;
+	uint8_t idx, cnt = zb_NeighborTableNumGet();
+	uint8_t n = 0;
 
-	for (idx = 0; idx < cnt && n < TL_ZB_NEIGHBOR_TABLE_NUM; idx++) {
-		tl_zb_normal_neighbor_entry_t *e = tl_zbNeighborEntryGetFromIdx(idx);
+	for (idx = 0; idx < cnt && n < ZB_NEIGHBOR_TABLE_NUM; idx++) {
+		zb_normal_neighbor_entry_t *e = zb_NeighborEntryGetFromIdx(idx);
 		linkStatus_entry_t ent;
-		u8 j;
+		uint8_t j;
 
 		if (e == NULL || e->deviceType == NWK_DEVICE_TYPE_ED || e->lqi == 0) {
 			continue;
@@ -105,10 +105,10 @@ static u8 lnkCollect(linkStatus_entry_t *list)
 	return n;
 }
 
-void tl_zbNwkSendLinkStatus(void)
+void zb_NwkSendLinkStatus(void)
 {
-	linkStatus_entry_t list[TL_ZB_NEIGHBOR_TABLE_NUM];
-	u8 n, start, end, cnt, cap;
+	linkStatus_entry_t list[ZB_NEIGHBOR_TABLE_NUM];
+	uint8_t n, start, end, cnt, cap;
 	bool secure, lastFrame;
 	int budget;
 
@@ -122,7 +122,7 @@ void tl_zbNwkSendLinkStatus(void)
 	secure = nwk_securityInUse();
 	{
 		nwk_hdr_t h;
-		u8 hdrLen;
+		uint8_t hdrLen;
 
 		nwk_cmdHdrInit(&h, NWK_BROADCAST_ROUTER_COORDINATOR, 1, NULL);
 		h.frameControl.security = secure ? 1 : 0;
@@ -133,7 +133,7 @@ void tl_zbNwkSendLinkStatus(void)
 	if (budget < 2 * LNK_ENTRY_LEN) {
 		return;
 	}
-	cap = (u8)(budget / LNK_ENTRY_LEN);
+	cap = (uint8_t)(budget / LNK_ENTRY_LEN);
 	if (cap > LNK_MAX_ENTRIES) {
 		cap = LNK_MAX_ENTRIES;
 	}
@@ -147,8 +147,8 @@ void tl_zbNwkSendLinkStatus(void)
 		nwkCmd_t cmd;
 		nwk_frame_t f;
 
-		end = (u8)(n - start > cap ? start + cap : n);
-		cnt = (u8)(end - start);
+		end = (uint8_t)(n - start > cap ? start + cap : n);
+		cnt = (uint8_t)(end - start);
 		lastFrame = end == n;
 
 		nwk_cmdHdrInit(&h, NWK_BROADCAST_ROUTER_COORDINATOR, 1, NULL);
@@ -164,18 +164,18 @@ void tl_zbNwkSendLinkStatus(void)
 		if (lastFrame) {
 			break;
 		}
-		start = (u8)(end - 1);
+		start = (uint8_t)(end - 1);
 	}
 }
 
 /* Own address listed or inside the range of the frame. p: the entries. */
-static void lnkRange(const nwkCmd_t *cmd, const u8 *p, u16 own, bool *listed, u8 *listedCost,
+static void lnkRange(const nwkCmd_t *cmd, const uint8_t *p, uint16_t own, bool *listed, uint8_t *listedCost,
 		     bool *inRange)
 {
-	u8 k, n = cmd->linkSt.options.entryCnt;
+	uint8_t k, n = cmd->linkSt.options.entryCnt;
 	bool first = cmd->linkSt.options.firstFrame != 0;
 	bool last = cmd->linkSt.options.lastFrame != 0;
-	u16 lo, hi;
+	uint16_t lo, hi;
 
 	*listed = FALSE;
 	*listedCost = 0;
@@ -199,12 +199,12 @@ static void lnkRange(const nwkCmd_t *cmd, const u8 *p, u16 own, bool *listed, u8
 
 void nwk_linkStatusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 {
-	u16 src = rx->hdr.srcAddr;
-	u16 own = NIB_NETWORK_ADDRESS();
-	u8 n = cmd->linkSt.options.entryCnt;
+	uint16_t src = rx->hdr.srcAddr;
+	uint16_t own = NIB_NETWORK_ADDRESS();
+	uint8_t n = cmd->linkSt.options.entryCnt;
 	bool listed, inRange;
-	u8 listedCost;
-	tl_zb_normal_neighbor_entry_t *e;
+	uint8_t listedCost;
+	zb_normal_neighbor_entry_t *e;
 
 	/* The count fixes the length (nwk-frames.md 3.9). */
 	if (rx->payloadLen != LNK_CMD_OVERHEAD + LNK_ENTRY_LEN * n) {
@@ -222,17 +222,17 @@ void nwk_linkStatusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 	}
 	if (e == NULL) {
 		/* A sibling is made when its IEEE address is known. */
-		tl_zb_normal_neighbor_entry_t ne;
+		zb_normal_neighbor_entry_t ne;
 		addrExt_t ext;
-		u16 idx = 0;
+		uint16_t idx = 0;
 
 		if (rx->hdr.frameControl.srcIEEEAddr) {
 			memcpy(ext, rx->hdr.srcIeeeAddr, sizeof(addrExt_t));
-			if (tl_zbNwkAddrMapAdd(src, ext, &idx) != NWK_STATUS_SUCCESS) {
+			if (zb_NwkAddrMapAdd(src, ext, &idx) != NWK_STATUS_SUCCESS) {
 				zb_buf_free(rx->buf);
 				return;
 			}
-		} else if (tl_zbExtAddrByShortAddr(src, ext, &idx) != 0) {
+		} else if (zb_ExtAddrByShortAddr(src, ext, &idx) != 0) {
 			zb_buf_free(rx->buf);
 			return;
 		}
@@ -243,7 +243,7 @@ void nwk_linkStatusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 		ne.rxOnWhileIdle = 1;
 		ne.lqi = rx->lqi;
 		/* A coordinator that lists this device may evict a neighbour. */
-		e = tl_zbNeighborTableUpdate(&ne, (src == 0 && listed) ? 1 : 0);
+		e = zb_NeighborTableUpdate(&ne, (src == 0 && listed) ? 1 : 0);
 		if (e == NULL) {
 			zb_buf_free(rx->buf);
 			return;
@@ -262,15 +262,15 @@ void nwk_linkStatusCmd(nwk_rx_t *rx, const nwkCmd_t *cmd)
 
 void nwk_linkAgeOrSend(void)
 {
-	u8 idx, cnt;
+	uint8_t idx, cnt;
 
 	if (!g_zbNwkCtx.joined) {
 		return;
 	}
-	cnt = tl_zbNeighborTableNumGet();
+	cnt = zb_NeighborTableNumGet();
 	for (idx = 0; idx < cnt; idx++) {
-		tl_zb_normal_neighbor_entry_t *e = tl_zbNeighborEntryGetFromIdx(idx);
-		u16 shortAddr;
+		zb_normal_neighbor_entry_t *e = zb_NeighborEntryGetFromIdx(idx);
+		uint16_t shortAddr;
 
 		if (e == NULL || e->deviceType == NWK_DEVICE_TYPE_ED) {
 			continue;
@@ -288,7 +288,7 @@ void nwk_linkAgeOrSend(void)
 			nwk_routeNeighborStale(shortAddr);
 		}
 	}
-	tl_zbNwkSendLinkStatus();
+	zb_NwkSendLinkStatus();
 }
 
 #endif /* ZB_ROUTER_ROLE */

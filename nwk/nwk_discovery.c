@@ -26,22 +26,22 @@
 /* ---- confirms ----------------------------------------------------------- */
 
 /* NLME-NETWORK-DISCOVERY.confirm: the status only (nwk-join.md 2). */
-static void discCnf(zb_buf_t *buf, u8 status)
+static void discCnf(zb_buf_t *buf, uint8_t status)
 {
 	nlme_nwkDisc_cnf_t cnf;
 
 	memset(&cnf, 0, sizeof cnf);
 	cnf.status = status;
 	memcpy(buf->buf, &cnf, sizeof cnf);
-	TL_SCHEDULE_TASK(zdo_nlmeDiscoveryCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeDiscoveryCnf, buf);
 }
 
 /* NLME-ED-SCAN.confirm (zdo.md 6.16): status, then one octet per channel
  * visited, in order. The MAC list is copied out first, as both lie in buf. */
-static void edCnf(zb_buf_t *buf, u8 status, u8 size)
+static void edCnf(zb_buf_t *buf, uint8_t status, uint8_t size)
 {
 	zb_mac_mlme_scan_conf_t *mc = (zb_mac_mlme_scan_conf_t *)buf->buf;
-	u8 list[MAX_ED_SCAN_RESULTS_SUPPORTED];
+	uint8_t list[MAX_ED_SCAN_RESULTS_SUPPORTED];
 	nlme_edScan_cnf_t cnf;
 
 	memset(&cnf, 0, sizeof cnf);
@@ -54,16 +54,16 @@ static void edCnf(zb_buf_t *buf, u8 status, u8 size)
 		memcpy(cnf.edList, list, size);
 	}
 	memcpy(buf->buf, &cnf, sizeof cnf);
-	TL_SCHEDULE_TASK(zdo_nlmeEdScanCnf, buf);
+	ZB_SCHEDULE_TASK(zdo_nlmeEdScanCnf, buf);
 }
 
 /* ---- scan requests ------------------------------------------------------ */
 
-void tl_zbNwkNlmeNwkDiscRequestHandler(void *arg)
+void zb_NwkNlmeNwkDiscRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_nwkDisc_req_t req __attribute__((aligned(4)));
-	u32 chans;
+	uint32_t chans;
 
 	nwk_load(&req, buf->buf, sizeof req);
 	if (g_zbNwkCtx.state != NLME_STATE_IDLE) {
@@ -84,7 +84,7 @@ void tl_zbNwkNlmeNwkDiscRequestHandler(void *arg)
 	}
 }
 
-void tl_zbNwkNlmeEDScanRequestHandler(void *arg)
+void zb_NwkNlmeEDScanRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlme_edScan_req_t req __attribute__((aligned(4)));
@@ -108,8 +108,8 @@ void tl_zbNwkNlmeEDScanRequestHandler(void *arg)
 void nwk_discScanCnf(zb_buf_t *buf)
 {
 	zb_mac_mlme_scan_conf_t *mc = (zb_mac_mlme_scan_conf_t *)buf->buf;
-	u8 status = mc->status;
-	u8 size = mc->resultListSize;
+	uint8_t status = mc->status;
+	uint8_t size = mc->resultListSize;
 
 	switch (g_zbNwkCtx.state) {
 	case NLME_STATE_DISC:
@@ -137,11 +137,11 @@ static bool discTxOffsetNone(const zb_mac_beacon_payload_t *bp)
 }
 
 /* The parent that the entry describes was the parent before (rejoin). */
-static bool discIsPrevParent(const tl_zb_addition_neighbor_entry_t *e)
+static bool discIsPrevParent(const zb_addition_neighbor_entry_t *e)
 {
-	tl_zb_normal_neighbor_entry_t *p = nwk_parentGet();
+	zb_normal_neighbor_entry_t *p = nwk_parentGet();
 	addrExt_t pe;
-	u16 ps;
+	uint16_t ps;
 
 	if (p == NULL) {
 		return FALSE;
@@ -157,7 +157,7 @@ static bool discIsPrevParent(const tl_zb_addition_neighbor_entry_t *e)
 /* nwk-join.md 1.2: potentialParent. The previous parent of a rejoin is
  * accepted without end device capacity. */
 static bool discPotentialParent(const zb_mac_beacon_payload_t *bp,
-				const tl_zb_addition_neighbor_entry_t *e, bool rejoin)
+				const zb_addition_neighbor_entry_t *e, bool rejoin)
 {
 	if (bp->stack_profile != g_zbNIB.stackProfile) {
 		return FALSE;
@@ -176,8 +176,8 @@ static bool discPotentialParent(const zb_mac_beacon_payload_t *bp,
 static void discStore(const mac_panDesc_t *pd, const zb_mac_beacon_payload_t *bp,
 		      const zb_superframe_spec_t *sf, bool rejoin)
 {
-	tl_zb_addition_neighbor_entry_t e;
-	u16 idx;
+	zb_addition_neighbor_entry_t e;
+	uint16_t idx;
 
 	memset(&e, 0, sizeof e);
 	memcpy(e.extPanId, bp->extended_panid, sizeof(extPANId_t));
@@ -186,8 +186,8 @@ static void discStore(const mac_panDesc_t *pd, const zb_mac_beacon_payload_t *bp
 		memcpy(e.extAddr, pd->coordAddr.addr.extAddr, sizeof(addrExt_t));
 		/* The short address is needed to send to the parent: look it up. */
 		e.shortAddr = ZBI_ADDR_NONE;
-		if (tl_idxByExtAddr(&idx, e.extAddr) == 0) {
-			u16 known = tl_zbshortAddrByIdx(idx);
+		if (zb_idxByExtAddr(&idx, e.extAddr) == 0) {
+			uint16_t known = zb_shortAddrByIdx(idx);
 
 			if (ZBI_IS_UNICAST(known)) {
 				e.shortAddr = known;
@@ -212,19 +212,19 @@ static void discStore(const mac_panDesc_t *pd, const zb_mac_beacon_payload_t *bp
 	e.potentialParent = discPotentialParent(bp, &e, rejoin) ? 1 : 0;
 
 	/* NWK_STATUS_NEIGHBOR_TABLE_FULL: the beacon is simply not kept. */
-	(void)tl_zbAdditionNeighborTableUpdate(&e);
+	(void)zb_AdditionNeighborTableUpdate(&e);
 }
 
 /* Formation counts the PANs per channel (nwk-join.md 6.1). */
 #if !ZB_ED_ROLE
-static void discCountPan(u8 channel)
+static void discCountPan(uint8_t channel)
 {
-	u8 *count;
+	uint8_t *count;
 
-	if (channel < TL_ZB_MAC_CHANNEL_START || channel > TL_ZB_MAC_CHANNEL_STOP) {
+	if (channel < ZB_MAC_CHANNEL_START || channel > ZB_MAC_CHANNEL_STOP) {
 		return;
 	}
-	count = &g_zbNwkCtx.formationInfo.channel_pan_count[channel - TL_ZB_MAC_CHANNEL_START];
+	count = &g_zbNwkCtx.formationInfo.channel_pan_count[channel - ZB_MAC_CHANNEL_START];
 	if (*count != 0xff) {
 		(*count)++;
 	}
@@ -236,7 +236,7 @@ static void discCountPan(u8 channel)
  * a known neighbour. */
 static void discRouterBeacon(const mac_panDesc_t *pd, const zb_mac_beacon_payload_t *bp)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 	addrExt_t ext;
 
 	if (!g_zbNwkCtx.joined) {
@@ -260,15 +260,15 @@ static void discRouterBeacon(const mac_panDesc_t *pd, const zb_mac_beacon_payloa
 }
 #endif
 
-void tl_zbMacMlmeBeaconNotifyIndicationHandler(void *arg)
+void zb_MacMlmeBeaconNotifyIndicationHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	zb_mlme_beacon_notify_ind_t *ind = (zb_mlme_beacon_notify_ind_t *)buf->buf;
 	mac_panDesc_t pd;
 	zb_mac_beacon_payload_t bp;
 	zb_superframe_spec_t sf;
-	const u8 *psdu;
-	u8 len;
+	const uint8_t *psdu;
+	uint8_t len;
 
 	/* psdu lies in buf: everything needed is copied before anything else. */
 	memcpy(&pd, &ind->panDesc, sizeof pd);
@@ -292,10 +292,10 @@ void tl_zbMacMlmeBeaconNotifyIndicationHandler(void *arg)
 	switch (g_zbNwkCtx.state) {
 	case NLME_STATE_DISC:
 		if (sf.associatePermit &&
-		    (TL_ZB_ASSOCJOIN_PERMIT_PANID == 0xffff ||
-		     pd.coordPanId == TL_ZB_ASSOCJOIN_PERMIT_PANID) &&
-		    (TL_ZB_ASSOCJOIN_FILTER_PANID == 0xffff ||
-		     pd.coordPanId != TL_ZB_ASSOCJOIN_FILTER_PANID)) {
+		    (ZB_ASSOCJOIN_PERMIT_PANID == 0xffff ||
+		     pd.coordPanId == ZB_ASSOCJOIN_PERMIT_PANID) &&
+		    (ZB_ASSOCJOIN_FILTER_PANID == 0xffff ||
+		     pd.coordPanId != ZB_ASSOCJOIN_FILTER_PANID)) {
 			discStore(&pd, &bp, &sf, FALSE);
 		}
 		break;
@@ -327,12 +327,12 @@ void tl_zbMacMlmeBeaconNotifyIndicationHandler(void *arg)
 static bool discNeighborRoom(void)
 {
 	/* A free place, or an entry that a new neighbour may displace. */
-	return tl_zbNeighborTableNumGet() < TL_ZB_NEIGHBOR_TABLE_SIZE || nwk_neighborEvictable();
+	return zb_NeighborTableNumGet() < ZB_NEIGHBOR_TABLE_SIZE || nwk_neighborEvictable();
 }
 
 static bool discAddrMapRoom(void)
 {
-	return zb_addressTableNumGet() < TL_ZB_NWK_ADDR_MAP_SIZE;
+	return zb_addressTableNumGet() < ZB_NWK_ADDR_MAP_SIZE;
 }
 
 static bool discRouterCapacity(void)
@@ -348,7 +348,7 @@ static bool discEdCapacity(void)
 	if (g_zbNIB.depth >= g_zbNIB.maxDepth) {
 		return FALSE;
 	}
-	return tl_zbNeighborTableChildEDNumGet() < TL_ZB_CHILD_TABLE_SIZE && discNeighborRoom() &&
+	return zb_NeighborTableChildEDNumGet() < ZB_CHILD_TABLE_SIZE && discNeighborRoom() &&
 	       discAddrMapRoom();
 }
 
@@ -360,7 +360,7 @@ static bool discTcConnected(void)
 #if ZB_COORDINATOR_ROLE
 	return TRUE;
 #else
-	tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(g_zbNIB.managerAddr);
+	zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(g_zbNIB.managerAddr);
 
 	return e != NULL && e->lqi != 0;
 #endif

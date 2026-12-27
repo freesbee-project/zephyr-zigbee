@@ -15,7 +15,7 @@
  * the compiler otherwise reads every member of an SDK type byte by byte. */
 extern zb_info_t g_zbInfo _attribute_aligned_(4);
 extern nwk_ctx_t g_zbNwkCtx _attribute_aligned_(4);
-extern tl_zb_mac_ctx_t g_zbMacCtx _attribute_aligned_(4);
+extern zb_mac_ctx_t g_zbMacCtx _attribute_aligned_(4);
 extern aps_pib_attributes_t aps_ib _attribute_aligned_(4);
 extern ss_info_base_t ss_ib _attribute_aligned_(4);
 extern zdo_attrCfg_t zdo_cfg_attributes _attribute_aligned_(4);
@@ -27,13 +27,13 @@ extern zdo_attrCfg_t zdo_cfg_attributes _attribute_aligned_(4);
 
 #define ZBI_ADDR_NONE       0xffffu /* no short address / no parent */
 #define ZBI_ADDR_UNASSIGNED 0xfffeu
-#define ZBI_IS_UNICAST(a)   ((u16)(a) < 0xfff8u)
+#define ZBI_IS_UNICAST(a)   ((uint16_t)(a) < 0xfff8u)
 
 /* Little-endian access to frames; p need not be aligned (zbi_le.c). */
-u16 zbi_get16(const u8 *p);
-u32 zbi_get32(const u8 *p);
-u8 *zbi_put16(u8 *p, u16 v); /* both return the octet after the value */
-u8 *zbi_put32(u8 *p, u32 v);
+uint16_t zbi_get16(const uint8_t *p);
+uint32_t zbi_get32(const uint8_t *p);
+uint8_t *zbi_put16(uint8_t *p, uint16_t v); /* both return the octet after the value */
+uint8_t *zbi_put32(uint8_t *p, uint32_t v);
 
 /* Increment of a diagnostics counter. The counters are members of a packed
  * object of the application: one call costs less than the access in place.
@@ -41,24 +41,24 @@ u8 *zbi_put32(u8 *p, u32 v);
 void zbi_inc16(void *counter);
 void zbi_inc32(void *counter);
 #define ZBI_DIAG(m)                                                                                \
-	(sizeof g_sysDiags.m == sizeof(u16) ? zbi_inc16(&g_sysDiags.m) : zbi_inc32(&g_sysDiags.m))
+	(sizeof g_sysDiags.m == sizeof(uint16_t) ? zbi_inc16(&g_sysDiags.m) : zbi_inc32(&g_sysDiags.m))
 
 /* Timers held only while they run (zb_timer.c). */
 /* FALSE when the pool has no timer: the callback will not come, and the owner
  * must fail its service or try again from the one-second tick. */
-bool zbi_timerStart(ev_timer_event_t **t, ev_timer_callback_t cb, u32 ms);
+bool zbi_timerStart(ev_timer_event_t **t, ev_timer_callback_t cb, uint32_t ms);
 void zbi_timerStop(ev_timer_event_t **t);
 int zbi_timerNext(ev_timer_event_t **t, int next);
 
 /* One-second service (common.md 5). */
 void zbi_secondClockStart(void); /* idempotent; os_init calls it */
-u32 zbi_uptimeSeconds(void);     /* saturating */
+uint32_t zbi_uptimeSeconds(void);     /* saturating */
 
 #if ZB_COORDINATOR_ROLE
 /* Incoming counters of unique pairs, kept by the address map (ss.md 4.2). */
-bool nwk_pairCtrGet(const u8 *ext, u32 *counter);
-bool nwk_pairCtrSet(const u8 *ext, u32 counter, bool add);
-void nwk_pairCtrForget(const u8 *ext);
+bool nwk_pairCtrGet(const uint8_t *ext, uint32_t *counter);
+bool nwk_pairCtrSet(const uint8_t *ext, uint32_t counter, bool add);
+void nwk_pairCtrForget(const uint8_t *ext);
 void nwk_pairCtrReset(void);
 #endif
 

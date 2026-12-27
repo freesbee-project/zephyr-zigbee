@@ -173,16 +173,16 @@ enum {
     REJOIN_SECURITY
 };
 
-#define	TL_ZB_PROFILE_ID                        1
-#define	TL_RETURN_INVALID                       0xff
+#define	ZB_PROFILE_ID                        1
+#define	ZB_RETURN_INVALID                       0xff
 
 //all channels: 11 ~ 26
 #define ZB_TRANSCEIVER_ALL_CHANNELS_MASK        0x07FFF800 /* 0000.0111 1111.1111 1111.1000 0000.0000 */
 
 #define ZB_BEACON_INTERVAL_USEC                 15360 /* in microseconds */
 
-#define	TL_SUPERFRAMETIME_TO_US(n)              (n * ZB_BEACON_INTERVAL_USEC)
-#define	TL_TIMEUS_TO_SUPEFRAMETIME(t)           (t / ZB_BEACON_INTERVAL_USEC)
+#define	ZB_SUPERFRAMETIME_TO_US(n)              (n * ZB_BEACON_INTERVAL_USEC)
+#define	ZB_TIMEUS_TO_SUPEFRAMETIME(t)           (t / ZB_BEACON_INTERVAL_USEC)
 
 /**
   Convert time from beacon intervals to millisecinds
@@ -219,11 +219,11 @@ enum {
 #define SRC_ID_LEN                              4
 #define SEC_KEY_LEN                             16
 
-#define	TL_SETSTRUCTCONTENT(s, v)               (memset((u8 *)&s, v, sizeof(s)))
+#define	ZB_SETSTRUCTCONTENT(s, v)               (memset((uint8_t *)&s, v, sizeof(s)))
 
 #define	COPY_U16TOBUFFER(buf, data)             do{ \
-                                                    ((((u8 *)buf)[0]) = ((u8)data)); \
-                                                    ((((u8 *)buf)[1]) = ((u8)(data >> 8))); \
+                                                    ((((uint8_t *)buf)[0]) = ((uint8_t)data)); \
+                                                    ((((uint8_t *)buf)[1]) = ((uint8_t)(data >> 8))); \
                                                 }while(0)
 
 #define	COPY_BUFFERTOU16(data, buf)             do{ \
@@ -231,16 +231,16 @@ enum {
                                                 }while(0)
 
 #define	COPY_U32TOBUFFER(buf, data)             do{ \
-                                                    ((((u8 *)buf)[0]) = ((u8)data)); \
-                                                    ((((u8 *)buf)[1]) = ((u8)(data >> 8))); \
-                                                    ((((u8 *)buf)[2]) = ((u8)(data >> 16))); \
-                                                    ((((u8 *)buf)[3]) = ((u8)(data >> 24))); \
+                                                    ((((uint8_t *)buf)[0]) = ((uint8_t)data)); \
+                                                    ((((uint8_t *)buf)[1]) = ((uint8_t)(data >> 8))); \
+                                                    ((((uint8_t *)buf)[2]) = ((uint8_t)(data >> 16))); \
+                                                    ((((uint8_t *)buf)[3]) = ((uint8_t)(data >> 24))); \
                                                 }while(0)
 
 #define	COPY_U24TOBUFFER(buf, data)             do{ \
-                                                    ((((u8 *)buf)[0]) = ((u8)data)); \
-                                                    ((((u8 *)buf)[1]) = ((u8)(data >> 8))); \
-                                                    ((((u8 *)buf)[2]) = ((u8)(data >> 16))); \
+                                                    ((((uint8_t *)buf)[0]) = ((uint8_t)data)); \
+                                                    ((((uint8_t *)buf)[1]) = ((uint8_t)(data >> 8))); \
+                                                    ((((uint8_t *)buf)[2]) = ((uint8_t)(data >> 16))); \
                                                 }while(0)
 
 #define	COPY_BUFFERTOU16_BE(data, buf)          do{ \
@@ -248,8 +248,8 @@ enum {
                                                 }while(0)
 
 #define	COPY_U16TOBUFFER_BE(buf, data)          do{ \
-                                                    ((((u8 *)buf)[0]) = ((u8)(data >> 8))); \
-                                                    ((((u8 *)buf)[1]) = ((u8)data)); \
+                                                    ((((uint8_t *)buf)[0]) = ((uint8_t)(data >> 8))); \
+                                                    ((((uint8_t *)buf)[1]) = ((uint8_t)data)); \
                                                 }while(0)
 
 #define	COPY_BUFFERTOU32_BE(data, buf)          do{ \
@@ -258,10 +258,10 @@ enum {
                                                 }while(0)
 
 #define	COPY_U32TOBUFFER_BE(buf, data)          do{ \
-                                                    ((((u8 *)buf)[0]) = ((u8)(data >> 24))); \
-                                                    ((((u8 *)buf)[1]) = ((u8)(data >> 16))); \
-                                                    ((((u8 *)buf)[2]) = ((u8)(data >> 8))); \
-                                                    ((((u8 *)buf)[3]) = ((u8)data)); \
+                                                    ((((uint8_t *)buf)[0]) = ((uint8_t)(data >> 24))); \
+                                                    ((((uint8_t *)buf)[1]) = ((uint8_t)(data >> 16))); \
+                                                    ((((uint8_t *)buf)[2]) = ((uint8_t)(data >> 8))); \
+                                                    ((((uint8_t *)buf)[3]) = ((uint8_t)data)); \
                                                 }while(0)
 
 #define ZB_IS_16BYTE_SECURITY_KEY_ZERO(key)     (!memcmp((key), g_null_securityKey, SEC_KEY_LEN))
@@ -290,13 +290,13 @@ enum {
 #define ZB_APS_FRAME_HEADER                     10
 
 /*typedef struct {
-    u8 altPanCoord:1;
-    u8 devType:1;
-    u8 powerSrc:1;
-    u8 rcvOnWhenIdle:1;
-    u8 reserved:2;
-    u8 secuCapability:1;
-    u8 allocAddr:1;
+    uint8_t altPanCoord:1;
+    uint8_t devType:1;
+    uint8_t powerSrc:1;
+    uint8_t rcvOnWhenIdle:1;
+    uint8_t reserved:2;
+    uint8_t secuCapability:1;
+    uint8_t allocAddr:1;
 } capability_info_t;*/
 
 #define	MAC_CAP_ALTPANCOORD     BIT(0)
@@ -307,7 +307,7 @@ enum {
 #define	MAC_CAP_ALLOCADDR       BIT(7)
 
 typedef struct {
-    tl_zb_mac_pib_t macPib; //76B
+    zb_mac_pib_t macPib; //76B
     nwk_nib_t nwkNib; //60B
     touchlink_attr_t touchlinkAttr; //8B
     bdb_attr_t bdbAttr; //48B
@@ -322,98 +322,98 @@ extern zb_info_t g_zbInfo;
 #define g_bdbAttrs              g_zbInfo.bdbAttr
 
 /* Default settings. */
-extern const tl_zb_mac_pib_t macPibDefault;
+extern const zb_mac_pib_t macPibDefault;
 extern const nwk_nib_t nwkNibDefault;
 extern const zdo_attrCfg_t zdoCfgAttrDefault;
 
 extern const addrExt_t g_zero_addr;
 extern const addrExt_t g_invalid_addr;
-extern const u8 g_null_securityKey[];
-extern const u8 nwkKeyDefault[];
-extern const u8 tcLinkKeyCentralDefault[];         /* default global tc link key */
-extern const u8 linkKeyDistributedCertification[]; /* Certification distribute link key */
-extern const u8 linkKeyDistributedMaster[];
-extern const u8 touchLinkKeyCertification[];       /* Certification touch-link key */
-extern const u8 touchLinkKeyMaster[];
+extern const uint8_t g_null_securityKey[];
+extern const uint8_t nwkKeyDefault[];
+extern const uint8_t tcLinkKeyCentralDefault[];         /* default global tc link key */
+extern const uint8_t linkKeyDistributedCertification[]; /* Certification distribute link key */
+extern const uint8_t linkKeyDistributedMaster[];
+extern const uint8_t touchLinkKeyCertification[];       /* Certification touch-link key */
+extern const uint8_t touchLinkKeyMaster[];
 
 
 /* diagnostics for stack */
 typedef struct {
-    u16 numberOfResets;
-    u16 persistentMemoryWrites;
+    uint16_t numberOfResets;
+    uint16_t persistentMemoryWrites;
 
-    u32 macRxCrcFail;
-    u32 macTxCcaFail;
-    u32 macRxBcast;
-    u32 macTxBcast;
-    u32 macRxUcast;
-    u32 macTxUcast;
-    u16 macTxUcastRetry;
-    u16 macTxUcastFail;
+    uint32_t macRxCrcFail;
+    uint32_t macTxCcaFail;
+    uint32_t macRxBcast;
+    uint32_t macTxBcast;
+    uint32_t macRxUcast;
+    uint32_t macTxUcast;
+    uint16_t macTxUcastRetry;
+    uint16_t macTxUcastFail;
 
-    u16 nwkTxCnt;
-    u16 nwkTxEnDecryptFail;
+    uint16_t nwkTxCnt;
+    uint16_t nwkTxEnDecryptFail;
 
-    u16 apsRxBcast;
-    u16 apsTxBcast;
-    u16 apsRxUcast;
-    u16 apsTxUcastSuccess;
-    u16 apsTxUcastRetry;
-    u16 apsTxUcastFail;
+    uint16_t apsRxBcast;
+    uint16_t apsTxBcast;
+    uint16_t apsRxUcast;
+    uint16_t apsTxUcastSuccess;
+    uint16_t apsTxUcastRetry;
+    uint16_t apsTxUcastFail;
 
-    u16 routeDiscInitiated;
-    u16 neighborAdded;
-    u16 neighborRemoved;
-    u16 neighborStale;
-    u16 joinIndication;
-    u16 childMoved;
+    uint16_t routeDiscInitiated;
+    uint16_t neighborAdded;
+    uint16_t neighborRemoved;
+    uint16_t neighborStale;
+    uint16_t joinIndication;
+    uint16_t childMoved;
 
-    u32 panIdConflictCheck;
+    uint32_t panIdConflictCheck;
 
-    u16 nwkFCFailure;
-    u16 apsFCFailure;
-    u16 apsUnauthorizedKey;
-    u16 nwkDecryptFailures;
-    u16 apsDecryptFailures;
-    u16 packetBufferAllocateFailures;
-    u16 relayedUcast;
-    u16 phytoMACqueuelimitreached;
-    u16 packetValidateDropCount;
+    uint16_t nwkFCFailure;
+    uint16_t apsFCFailure;
+    uint16_t apsUnauthorizedKey;
+    uint16_t nwkDecryptFailures;
+    uint16_t apsDecryptFailures;
+    uint16_t packetBufferAllocateFailures;
+    uint16_t relayedUcast;
+    uint16_t phytoMACqueuelimitreached;
+    uint16_t packetValidateDropCount;
 
-    u8 lastMessageLQI;
-    s8 lastMessageRSSI;
-    u8 macTxIrqTimeoutCnt;
-    u8 macTxIrqCnt;
-    u8 macRxIrqCnt;
-    u8 phyLengthError;
-    u8 panIdConflict;
-    u8 panIdModified;
-    u8 nwkAddrConflict;
+    uint8_t lastMessageLQI;
+    int8_t lastMessageRSSI;
+    uint8_t macTxIrqTimeoutCnt;
+    uint8_t macTxIrqCnt;
+    uint8_t macRxIrqCnt;
+    uint8_t phyLengthError;
+    uint8_t panIdConflict;
+    uint8_t panIdModified;
+    uint8_t nwkAddrConflict;
 } sys_diagnostics_t;
 
 extern sys_diagnostics_t g_sysDiags;
 
 
-#define zb_random()     ((u16)drv_u32Rand())
+#define zb_random()     ((uint16_t)drv_u32Rand())
 #define ZB_RANDOM()     zb_random()
 
-u8 zb_info_load(void);
+uint8_t zb_info_load(void);
 void zb_info_save(void *arg);
 
 void zb_reset(void);
 void zb_init(void);
 
-void os_init(u8 isRetention);
+void os_init(uint8_t isRetention);
 
-bool tl_stackBusy(void);
+bool zb_stackBusy(void);
 
 #if ZB_ROUTER_ROLE
-u32 brcTransRecordTblSizeGet(void);
-nwk_brcTransRecordEntry_t *brcTransRecordEntryGet(u8 idx);
+uint32_t brcTransRecordTblSizeGet(void);
+nwk_brcTransRecordEntry_t *brcTransRecordEntryGet(uint8_t idx);
 #endif
-u32 zbBufferSizeGet(void);
-u32 neighborTblSizeGet(void);
-u32 addrMapTblSizeGet(void);
+uint32_t zbBufferSizeGet(void);
+uint32_t neighborTblSizeGet(void);
+uint32_t addrMapTblSizeGet(void);
 aps_binding_entry_t *bindTblEntryGet(void);
 
 #endif /* ZB_COMMON_H */

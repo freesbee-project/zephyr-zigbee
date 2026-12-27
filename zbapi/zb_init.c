@@ -14,7 +14,7 @@ aps_pib_attributes_t aps_ib;
 
 const addrExt_t g_zero_addr = {0, 0, 0, 0, 0, 0, 0, 0};
 const addrExt_t g_invalid_addr = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-const u8 g_null_securityKey[SEC_KEY_LEN] = {0};
+const uint8_t g_null_securityKey[SEC_KEY_LEN] = {0};
 
 /* ---- network key (zbapi.md 2.1) ----------------------------------------- */
 
@@ -24,7 +24,7 @@ const u8 g_null_securityKey[SEC_KEY_LEN] = {0};
  * key. */
 static void nwkKeyInstall(void)
 {
-	u8 key[SEC_KEY_LEN];
+	uint8_t key[SEC_KEY_LEN];
 
 	if (!ZB_IS_16BYTE_SECURITY_KEY_ZERO(nwkKeyDefault)) {
 		memcpy(key, nwkKeyDefault, SEC_KEY_LEN);
@@ -37,36 +37,36 @@ static void nwkKeyInstall(void)
 
 /* ---- persistence (zbapi.md 2.2) ----------------------------------------- */
 
-u8 zb_info_load(void)
+uint8_t zb_info_load(void)
 {
 	zb_info_t tmp;
 	nv_sts_t sts;
 
 	nv_itemLengthCheckAdd(NV_ITEM_ZB_INFO, sizeof(zb_info_t));
-	sts = nv_flashReadNew(1, NV_MODULE_ZB_INFO, NV_ITEM_ZB_INFO, sizeof(zb_info_t), (u8 *)&tmp);
+	sts = nv_flashReadNew(1, NV_MODULE_ZB_INFO, NV_ITEM_ZB_INFO, sizeof(zb_info_t), (uint8_t *)&tmp);
 	if (sts == NV_SUCC) {
 		/* Only a complete record replaces the running values. */
 		g_zbInfo = tmp;
 	}
-	return (u8)sts;
+	return (uint8_t)sts;
 }
 
 void zb_info_save(void *arg)
 {
 	(void)arg;
 	(void)nv_flashWriteNew(1, NV_MODULE_ZB_INFO, NV_ITEM_ZB_INFO, sizeof(zb_info_t),
-			       (u8 *)&g_zbInfo);
+			       (uint8_t *)&g_zbInfo);
 }
 
 /* ---- initialisation (zbapi.md 2.1) -------------------------------------- */
 
-void os_init(u8 isRetention)
+void os_init(uint8_t isRetention)
 {
 	if (!isRetention) {
 		ev_buf_init();
 		ev_timer_init();
 		zb_sched_init();
-		tl_zbBufferInit();
+		zb_BufferInit();
 	}
 	zbi_secondClockStart();
 }
@@ -81,11 +81,11 @@ void zb_init(void)
 	}
 	warm = (zb_info_load() == NV_SUCC);
 
-	tl_zbMacInit(!warm);
-	tl_zbNwkInit(!warm);
+	zb_MacInit(!warm);
+	zb_NwkInit(!warm);
 	aps_init();
 	if (!warm) {
-		tl_bdbAttrInit();
+		zb_bdbAttrInit();
 #if ZB_ROUTER_ROLE
 		nwkKeyInstall();
 #endif
@@ -107,19 +107,19 @@ void zb_reset(void)
 #if ZB_ED_ROLE
 	zdo_pollStop();
 #endif
-	tl_zbMacReset();
+	zb_MacReset();
 	memcpy(NIB_IEEE_ADDRESS(), ownExt, EXT_ADDR_LEN);
-	tl_zbNwkInit(1);
+	zb_NwkInit(1);
 	aps_init();
 	/* Before the new network key of a router is installed. */
 	ss_networkForget();
-	tl_bdbAttrInit();
+	zb_bdbAttrInit();
 #if ZB_ROUTER_ROLE
 	nwkKeyInstall();
 #endif
 }
 
-bool tl_stackBusy(void)
+bool zb_stackBusy(void)
 {
-	return (rf_busyFlag != 0) || tl_zbMacStateBusy();
+	return (rf_busyFlag != 0) || zb_MacStateBusy();
 }

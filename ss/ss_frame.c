@@ -32,14 +32,14 @@
 /* ---- helpers ----------------------------------------------------------- */
 
 #if !ZB_COORDINATOR_ROLE
-static bool fAddrEq(const u8 *a, const u8 *b)
+static bool fAddrEq(const uint8_t *a, const uint8_t *b)
 {
 	return memcmp(a, b, EXT_ADDR_LEN) == 0;
 }
 #endif
 
 /* Nonce (ss.md 6.1): source IEEE address, frame counter, security control. */
-static void nonceBuild(u8 *n, const u8 *ieee, u32 counter, u8 sc)
+static void nonceBuild(uint8_t *n, const uint8_t *ieee, uint32_t counter, uint8_t sc)
 {
 	memcpy(n, ieee, EXT_ADDR_LEN);
 	zbi_put32(n + EXT_ADDR_LEN, counter);
@@ -47,7 +47,7 @@ static void nonceBuild(u8 *n, const u8 *ieee, u32 counter, u8 sc)
 }
 
 /* Key of an APS frame from the link key (ss.md 5.3). */
-static void apsDerive(u8 keyId, const u8 *base, u8 *key)
+static void apsDerive(uint8_t keyId, const uint8_t *base, uint8_t *key)
 {
 	if (keyId == SS_KEYID_KEY_TRANSPORT) {
 		ss_keyedHash(base, SS_HASH_INPUT_TRANSPORT, key);
@@ -60,16 +60,16 @@ static void apsDerive(u8 keyId, const u8 *base, u8 *key)
 
 /* Newer key: the sequence number exceeds the active one by 1..127 modulo 256
  * (ss.md 6.2). */
-static bool nwkKeyNewer(u8 seq, u8 active)
+static bool nwkKeyNewer(uint8_t seq, uint8_t active)
 {
-	u8 d = (u8)(seq - active);
+	uint8_t d = (uint8_t)(seq - active);
 
 	return d >= 1 && d <= 127;
 }
 
 #if ZB_COORDINATOR_ROLE
 /* A counter above 0x80000000 asks the application to renew the key. */
-static void tcCounterCheck(u32 counter)
+static void tcCounterCheck(uint32_t counter)
 {
 	if (counter > SS_FRAMECOUNT_TC_LIMIT) {
 		ss_tcFrameCntReached();
@@ -81,13 +81,13 @@ static void tcCounterCheck(u32 counter)
 
 /* Finds the network key with sequence number seq; the active key first. An
  * empty slot never matches. */
-static bool nwkSlotFor(u8 seq, u8 *slot)
+static bool nwkSlotFor(uint8_t seq, uint8_t *slot)
 {
-	u8 i;
-	u8 first = ss_ib.activeSecureMaterialIndex;
+	uint8_t i;
+	uint8_t first = ss_ib.activeSecureMaterialIndex;
 
 	for (i = 0; i < SECUR_N_SECUR_MATERIAL; i++) {
-		u8 idx = (u8)(first ^ i);
+		uint8_t idx = (uint8_t)(first ^ i);
 		const ss_material_set_t *m = &ss_ib.nwkSecurMaterialSet[idx];
 
 		if (!ss_allEq(m->key, 0, CCM_KEY_SIZE) && m->keySeqNum == seq) {
@@ -108,14 +108,14 @@ static bool nwkSlotFor(u8 seq, u8 *slot)
 #define PREV_KEY_TAG  2
 
 static struct {
-	u32 expected; /* 0: nothing kept */
-	u8 ext[PREV_ADDR_TAG];
-	u8 key[PREV_KEY_TAG];
-} prevCnt[TL_ZB_NEIGHBOR_TABLE_NUM];
+	uint32_t expected; /* 0: nothing kept */
+	uint8_t ext[PREV_ADDR_TAG];
+	uint8_t key[PREV_KEY_TAG];
+} prevCnt[ZB_NEIGHBOR_TABLE_NUM];
 
-static u32 prevGet(const tl_zb_normal_neighbor_entry_t *e, const u8 *ext, const u8 *key)
+static uint32_t prevGet(const zb_normal_neighbor_entry_t *e, const uint8_t *ext, const uint8_t *key)
 {
-	u8 i = (u8)(e - g_zb_neighborTbl.neighborTbl);
+	uint8_t i = (uint8_t)(e - g_zb_neighborTbl.neighborTbl);
 
 	if (memcmp(prevCnt[i].ext, ext, PREV_ADDR_TAG) != 0 ||
 	    memcmp(prevCnt[i].key, key, PREV_KEY_TAG) != 0) {
@@ -124,10 +124,10 @@ static u32 prevGet(const tl_zb_normal_neighbor_entry_t *e, const u8 *ext, const 
 	return prevCnt[i].expected;
 }
 
-static void prevSet(const tl_zb_normal_neighbor_entry_t *e, const u8 *ext, const u8 *key,
-		    u32 expected)
+static void prevSet(const zb_normal_neighbor_entry_t *e, const uint8_t *ext, const uint8_t *key,
+		    uint32_t expected)
 {
-	u8 i = (u8)(e - g_zb_neighborTbl.neighborTbl);
+	uint8_t i = (uint8_t)(e - g_zb_neighborTbl.neighborTbl);
 
 	memcpy(prevCnt[i].ext, ext, PREV_ADDR_TAG);
 	memcpy(prevCnt[i].key, key, PREV_KEY_TAG);
@@ -137,15 +137,15 @@ static void prevSet(const tl_zb_normal_neighbor_entry_t *e, const u8 *ext, const
 /* CCM* over [aad][payload][MIC] in place. The nonce carries the own address,
  * and aux, the auxiliary header at the end of aad, is authenticated with
  * level 5 and sent with level 0. */
-static bool ccmSeal(u8 *key, u8 *aux, u32 counter, u8 *aad, u8 aadLen, u8 *payload, u8 payloadLen)
+static bool ccmSeal(uint8_t *key, uint8_t *aux, uint32_t counter, uint8_t *aad, uint8_t aadLen, uint8_t *payload, uint8_t payloadLen)
 {
-	u8 nonce[SS_NONCE_LEN];
-	u8 *mic = payload + payloadLen;
-	u8 sc = aux[0];
-	u8 sts;
+	uint8_t nonce[SS_NONCE_LEN];
+	uint8_t *mic = payload + payloadLen;
+	uint8_t sc = aux[0];
+	uint8_t sts;
 
-	nonceBuild(nonce, g_zbNIB.ieeeAddr, counter, (u8)(sc | SS_LEVEL));
-	aux[0] = (u8)(sc | SS_LEVEL);
+	nonceBuild(nonce, g_zbNIB.ieeeAddr, counter, (uint8_t)(sc | SS_LEVEL));
+	aux[0] = (uint8_t)(sc | SS_LEVEL);
 	sts = aes_ccmAuthTran(SS_MIC_LEN, key, nonce, payload, payloadLen, aad, aadLen, mic);
 	if (sts == 0) {
 		sts = aes_ccmEncTran(SS_MIC_LEN, key, nonce, payload, payloadLen, aad, aadLen, mic);
@@ -155,23 +155,23 @@ static bool ccmSeal(u8 *key, u8 *aux, u32 counter, u8 *aad, u8 aadLen, u8 *paylo
 }
 
 /* Decrypts in place and checks the tag, which DecTran leaves in the MIC. */
-static bool ccmOpen(u8 *key, u8 *nonce, u8 *aad, u8 aadLen, u8 *payload, u8 payloadLen)
+static bool ccmOpen(uint8_t *key, uint8_t *nonce, uint8_t *aad, uint8_t aadLen, uint8_t *payload, uint8_t payloadLen)
 {
-	u8 *mic = payload + payloadLen;
+	uint8_t *mic = payload + payloadLen;
 
 	aes_ccmDecTran(SS_MIC_LEN, key, nonce, payload, payloadLen, aad, aadLen, mic);
 	return aes_ccmDecAuthTran(SS_MIC_LEN, key, nonce, payload, payloadLen, aad, aadLen, mic) ==
 	       0;
 }
 
-bool ss_nwkSecure(u8 *frame, u8 hdrLen, u8 payloadLen)
+bool ss_nwkSecure(uint8_t *frame, uint8_t hdrLen, uint8_t payloadLen)
 {
-	u8 *aux = frame + hdrLen;
-	u8 *payload = aux + SS_NWK_AUX_LEN;
+	uint8_t *aux = frame + hdrLen;
+	uint8_t *payload = aux + SS_NWK_AUX_LEN;
 	const ss_material_set_t *m = &ss_ib.nwkSecurMaterialSet[ss_ib.activeSecureMaterialIndex];
-	u8 sc = (u8)((SS_SECUR_NWK_KEY << SS_SC_KEYID_SHIFT) | SS_SC_EXT);
-	u8 aadLen = (u8)(hdrLen + SS_NWK_AUX_LEN);
-	u32 counter;
+	uint8_t sc = (uint8_t)((SS_SECUR_NWK_KEY << SS_SC_KEYID_SHIFT) | SS_SC_EXT);
+	uint8_t aadLen = (uint8_t)(hdrLen + SS_NWK_AUX_LEN);
+	uint32_t counter;
 
 	if (ss_allEq(m->key, 0, CCM_KEY_SIZE)) {
 		return FALSE;
@@ -185,43 +185,43 @@ bool ss_nwkSecure(u8 *frame, u8 hdrLen, u8 payloadLen)
 	memcpy(aux + 5, g_zbNIB.ieeeAddr, EXT_ADDR_LEN);
 	aux[13] = m->keySeqNum;
 
-	return ccmSeal((u8 *)m->key, aux, counter, frame, aadLen, payload, payloadLen);
+	return ccmSeal((uint8_t *)m->key, aux, counter, frame, aadLen, payload, payloadLen);
 }
 
 /* NWK status to ZDO (ss.md 6.2). NWK takes ownership of the buffer it is
  * given: a new one is allocated here, and nothing is sent when none is free. */
-static void nwkStatusInd(u16 nwkAddr, nwk_statusCode_t code)
+static void nwkStatusInd(uint16_t nwkAddr, nwk_statusCode_t code)
 {
 	zb_buf_t *b = zb_buf_allocate();
 
 	if (b != NULL) {
-		tl_zbNwkNlmeNwkStatusInd(b, nwkAddr, code);
+		zb_NwkNlmeNwkStatusInd(b, nwkAddr, code);
 	}
 }
 
-bool ss_nwkUnsecure(zb_buf_t *buf, u8 *frame, u8 hdrLen, u8 *len, u16 macSrc)
+bool ss_nwkUnsecure(zb_buf_t *buf, uint8_t *frame, uint8_t hdrLen, uint8_t *len, uint16_t macSrc)
 {
-	u8 total = *len;
-	u8 *aux = frame + hdrLen;
-	u8 *payload = aux + SS_NWK_AUX_LEN;
-	u8 aadLen = (u8)(hdrLen + SS_NWK_AUX_LEN);
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 sc;
-	u8 keyId;
-	u8 seq;
-	u8 slot;
-	u32 counter;
-	u8 nonce[SS_NONCE_LEN];
-	u16 payloadLen;
-	const u8 *key;
-	u32 expected = 0;
+	uint8_t total = *len;
+	uint8_t *aux = frame + hdrLen;
+	uint8_t *payload = aux + SS_NWK_AUX_LEN;
+	uint8_t aadLen = (uint8_t)(hdrLen + SS_NWK_AUX_LEN);
+	zb_normal_neighbor_entry_t *e;
+	uint8_t sc;
+	uint8_t keyId;
+	uint8_t seq;
+	uint8_t slot;
+	uint32_t counter;
+	uint8_t nonce[SS_NONCE_LEN];
+	uint16_t payloadLen;
+	const uint8_t *key;
+	uint32_t expected = 0;
 	bool active;
 
-	if (total < (u8)(aadLen + SS_MIC_LEN)) {
+	if (total < (uint8_t)(aadLen + SS_MIC_LEN)) {
 		goto undecryptable;
 	}
 	sc = aux[0];
-	keyId = (u8)((sc >> SS_SC_KEYID_SHIFT) & SS_SC_KEYID_MASK);
+	keyId = (uint8_t)((sc >> SS_SC_KEYID_SHIFT) & SS_SC_KEYID_MASK);
 	if ((sc & SS_SC_EXT) == 0 || keyId != SS_SECUR_NWK_KEY) {
 		goto undecryptable;
 	}
@@ -259,11 +259,11 @@ bool ss_nwkUnsecure(zb_buf_t *buf, u8 *frame, u8 hdrLen, u8 *len, u16 macSrc)
 		goto stale;
 	}
 
-	payloadLen = (u16)(total - aadLen - SS_MIC_LEN);
-	nonceBuild(nonce, aux + 5, counter, (u8)(sc | SS_LEVEL));
-	aux[0] = (u8)(sc | SS_LEVEL);
+	payloadLen = (uint16_t)(total - aadLen - SS_MIC_LEN);
+	nonceBuild(nonce, aux + 5, counter, (uint8_t)(sc | SS_LEVEL));
+	aux[0] = (uint8_t)(sc | SS_LEVEL);
 	if (!ccmOpen(ss_ib.nwkSecurMaterialSet[slot].key, nonce, frame, aadLen, payload,
-		     (u8)payloadLen)) {
+		     (uint8_t)payloadLen)) {
 		goto undecryptable;
 	}
 
@@ -279,13 +279,13 @@ bool ss_nwkUnsecure(zb_buf_t *buf, u8 *frame, u8 hdrLen, u8 *len, u16 macSrc)
 					prevSet(e, aux + 5, key, counter + 1);
 				}
 			}
-			*len = (u8)(total - SS_MIC_LEN);
+			*len = (uint8_t)(total - SS_MIC_LEN);
 			return TRUE;
 		}
 		ss_nwkKeySwitch();
 	}
 	if (e != NULL) {
-		u8 old;
+		uint8_t old;
 
 		/* The counter of the key the neighbour leaves is kept. */
 		if (e->keySeqNum != seq && e->incomingFrameCnt != 0 &&
@@ -305,7 +305,7 @@ bool ss_nwkUnsecure(zb_buf_t *buf, u8 *frame, u8 hdrLen, u8 *len, u16 macSrc)
 		nwk_neighborAuthenticated(e);
 	}
 #endif
-	*len = (u8)(total - SS_MIC_LEN);
+	*len = (uint8_t)(total - SS_MIC_LEN);
 	return TRUE;
 
 stale:
@@ -324,16 +324,16 @@ drop:
 
 /* ---- APS (ss.md 6.3, 6.4) ---------------------------------------------- */
 
-bool ss_apsSecure(u8 *apdu, u8 hdrLen, u8 payloadLen, const u8 *dst, u8 keyId, bool extNonce)
+bool ss_apsSecure(uint8_t *apdu, uint8_t hdrLen, uint8_t payloadLen, const uint8_t *dst, uint8_t keyId, bool extNonce)
 {
-	u8 auxLen = SS_APS_AUX_LEN(keyId, extNonce);
-	u8 *aux = apdu + hdrLen;
-	u8 *payload = aux + auxLen;
-	u8 aadLen = (u8)(hdrLen + auxLen);
-	u8 base[CCM_KEY_SIZE];
-	u8 key[CCM_KEY_SIZE];
-	u8 sc;
-	u32 counter;
+	uint8_t auxLen = SS_APS_AUX_LEN(keyId, extNonce);
+	uint8_t *aux = apdu + hdrLen;
+	uint8_t *payload = aux + auxLen;
+	uint8_t aadLen = (uint8_t)(hdrLen + auxLen);
+	uint8_t base[CCM_KEY_SIZE];
+	uint8_t key[CCM_KEY_SIZE];
+	uint8_t sc;
+	uint32_t counter;
 	bool unique;
 
 	/* Without a security level no APS security is applied (ss.md 6.3). */
@@ -352,7 +352,7 @@ bool ss_apsSecure(u8 *apdu, u8 hdrLen, u8 payloadLen, const u8 *dst, u8 keyId, b
 		return FALSE;
 	}
 
-	sc = (u8)((keyId << SS_SC_KEYID_SHIFT) | (extNonce ? SS_SC_EXT : 0));
+	sc = (uint8_t)((keyId << SS_SC_KEYID_SHIFT) | (extNonce ? SS_SC_EXT : 0));
 	aux[0] = sc;
 	zbi_put32(aux + 1, counter);
 	if (extNonce) {
@@ -365,28 +365,28 @@ bool ss_apsSecure(u8 *apdu, u8 hdrLen, u8 payloadLen, const u8 *dst, u8 keyId, b
 
 /* A received APS frame while candidate keys are tried. */
 typedef struct {
-	u8 *apdu;
-	u8 *mic;
+	uint8_t *apdu;
+	uint8_t *mic;
 	ss_apsSecInfo_t *info;
-	u8 *len;
-	u8 *auxLen;
-	u32 counter;
-	u8 aadLen;
-	u8 payloadLen;
-	u8 al;
-	u8 sc;
-	u8 keyId;
+	uint8_t *len;
+	uint8_t *auxLen;
+	uint32_t counter;
+	uint8_t aadLen;
+	uint8_t payloadLen;
+	uint8_t al;
+	uint8_t sc;
+	uint8_t keyId;
 	addrExt_t srcExt;
 } _attribute_aligned_(4) apsRx_t;
 
 /* One candidate key. On a MIC failure the payload and the tag are returned to
  * their received form, so the next candidate starts from the same ciphertext.
  * On success the results for the caller are written. */
-static u8 apsTry(const apsRx_t *rx, const u8 *base, bool unique, u32 expected)
+static uint8_t apsTry(const apsRx_t *rx, const uint8_t *base, bool unique, uint32_t expected)
 {
-	u8 key[CCM_KEY_SIZE];
-	u8 nonce[SS_NONCE_LEN];
-	u8 *payload = rx->apdu + rx->aadLen;
+	uint8_t key[CCM_KEY_SIZE];
+	uint8_t nonce[SS_NONCE_LEN];
+	uint8_t *payload = rx->apdu + rx->aadLen;
 	ss_apsSecInfo_t *info = rx->info;
 
 	if (ss_allEq(base, 0, CCM_KEY_SIZE)) {
@@ -415,48 +415,48 @@ static u8 apsTry(const apsRx_t *rx, const u8 *base, bool unique, u32 expected)
 
 #if !ZB_COORDINATOR_ROLE
 /* A public key that verifies becomes the TC link key or the distributed one. */
-static bool apsAdopt(const apsRx_t *rx, const u8 *key, u8 flag)
+static bool apsAdopt(const apsRx_t *rx, const uint8_t *key, uint8_t flag)
 {
 	if (apsTry(rx, key, FALSE, 0) != APS_TRY_OK) {
 		return FALSE;
 	}
 	if (flag == SS_GLB_LK_TC_DEFAULT) {
-		ss_ib.tcLinkKey = (u8 *)key;
+		ss_ib.tcLinkKey = (uint8_t *)key;
 	} else {
-		ss_ib.distributeLinkKey = (u8 *)key;
+		ss_ib.distributeLinkKey = (uint8_t *)key;
 	}
 	SSIB_GLK_FLAG_SET(flag);
 	return TRUE;
 }
 #endif
 
-bool ss_apsUnsecure(u8 *apdu, u8 hdrLen, u8 *len, u16 srcShort, u8 *auxLen, ss_apsSecInfo_t *info)
+bool ss_apsUnsecure(uint8_t *apdu, uint8_t hdrLen, uint8_t *len, uint16_t srcShort, uint8_t *auxLen, ss_apsSecInfo_t *info)
 {
-	u8 total = *len;
-	u8 *aux = apdu + hdrLen;
-	u8 sc;
+	uint8_t total = *len;
+	uint8_t *aux = apdu + hdrLen;
+	uint8_t sc;
 	apsRx_t rx;
-	u16 idx;
-	u8 r;
+	uint16_t idx;
+	uint8_t r;
 	ss_dev_pair_set_t pair;
 	bool havePair;
 	bool uniq;
 #if !ZB_COORDINATOR_ROLE
 	ss_dev_pair_set_t *pend;
-	tl_zb_normal_neighbor_entry_t *par;
+	zb_normal_neighbor_entry_t *par;
 	addrExt_t parentExt;
 #endif
 
-	if (total < (u8)(hdrLen + SS_APS_AUX_MIN + SS_MIC_LEN)) {
+	if (total < (uint8_t)(hdrLen + SS_APS_AUX_MIN + SS_MIC_LEN)) {
 		return FALSE;
 	}
 	sc = aux[0];
-	rx.keyId = (u8)((sc >> SS_SC_KEYID_SHIFT) & SS_SC_KEYID_MASK);
+	rx.keyId = (uint8_t)((sc >> SS_SC_KEYID_SHIFT) & SS_SC_KEYID_MASK);
 	if (rx.keyId == SS_SECUR_NWK_KEY) {
 		return FALSE;
 	}
 	rx.al = SS_APS_AUX_LEN(rx.keyId, (sc & SS_SC_EXT) != 0);
-	if (total < (u8)(hdrLen + rx.al + SS_MIC_LEN)) {
+	if (total < (uint8_t)(hdrLen + rx.al + SS_MIC_LEN)) {
 		return FALSE;
 	}
 	rx.counter = zbi_get32(aux + 1);
@@ -465,7 +465,7 @@ bool ss_apsUnsecure(u8 *apdu, u8 hdrLen, u8 *len, u16 srcShort, u8 *auxLen, ss_a
 	}
 	if ((sc & SS_SC_EXT) != 0) {
 		memcpy(rx.srcExt, aux + 5, EXT_ADDR_LEN);
-	} else if (tl_zbExtAddrByShortAddr(srcShort, rx.srcExt, &idx) != 0) {
+	} else if (zb_ExtAddrByShortAddr(srcShort, rx.srcExt, &idx) != 0) {
 		/* Without the address in the frame the nonce cannot be built. */
 		return FALSE;
 	}
@@ -474,10 +474,10 @@ bool ss_apsUnsecure(u8 *apdu, u8 hdrLen, u8 *len, u16 srcShort, u8 *auxLen, ss_a
 	rx.info = info;
 	rx.len = len;
 	rx.auxLen = auxLen;
-	rx.aadLen = (u8)(hdrLen + rx.al);
+	rx.aadLen = (uint8_t)(hdrLen + rx.al);
 	rx.mic = apdu + total - SS_MIC_LEN;
-	rx.payloadLen = (u8)(total - rx.aadLen - SS_MIC_LEN);
-	rx.sc = (u8)(sc | SS_LEVEL);
+	rx.payloadLen = (uint8_t)(total - rx.aadLen - SS_MIC_LEN);
+	rx.sc = (uint8_t)(sc | SS_LEVEL);
 	aux[0] = rx.sc;
 
 	/* Stored pair, by the preference of ss.md 4.2. */
@@ -535,7 +535,7 @@ bool ss_apsUnsecure(u8 *apdu, u8 hdrLen, u8 *len, u16 srcShort, u8 *auxLen, ss_a
 	par = nwk_neTblGetByShortAddr(srcShort);
 	if (!aps_ib.aps_authenticated && srcShort != 0x0000 && par != NULL &&
 	    par->relationship == NEIGHBOR_IS_PARENT) {
-		tl_zbExtAddrByIdx(par->addrmapIdx, parentExt);
+		zb_ExtAddrByIdx(par->addrmapIdx, parentExt);
 		if (fAddrEq(parentExt, rx.srcExt)) {
 			if (apsTry(&rx, ss_ib.distributeLinkKey, FALSE, 0) == APS_TRY_OK) {
 				return TRUE;
@@ -561,7 +561,7 @@ bool ss_apsUnsecure(u8 *apdu, u8 hdrLen, u8 *len, u16 srcShort, u8 *auxLen, ss_a
 	/* Not after a Trust Center rejoin, which also clears the
 	 * authentication: the device has its keys then (ss.md 3.3). */
 	if (!aps_ib.aps_authenticated && is_device_factory_new()) {
-		u8 mask = ss_pubLinkKeyMask();
+		uint8_t mask = ss_pubLinkKeyMask();
 		bool distributed = ss_securityModeIsDistributed();
 
 		if (!distributed && (mask & LINKKEY_MASTER_KEY_EN) &&

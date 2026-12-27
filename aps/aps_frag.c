@@ -38,24 +38,24 @@
 /* In both records the fields are ordered so that each lies at its natural
  * offset also when structures are packed. */
 typedef struct {
-	u8 *data; /* copy of the ASDU, an event buffer */
-	u16 len;
-	u16 dstShort;
-	u16 profile;
+	uint8_t *data; /* copy of the ASDU, an event buffer */
+	uint16_t len;
+	uint16_t dstShort;
+	uint16_t profile;
 	bool used;
 	bool secure;
 	bool nwkSecure;
 	bool waiting; /* for the acknowledgement */
-	u8 blockSize;
-	u8 total; /* blocks */
-	u8 winSize;
-	u8 winStart;  /* first block of the window in flight */
-	u8 sendMask;  /* window positions still to send */
-	u8 ackedMask; /* window positions acknowledged */
-	u8 retries;
-	u8 nwkStatus; /* of the last block NWK could not send, 0 if none */
-	u8 radius;
-	u8 handles[FRAG_WINDOW_MAX]; /* NWK handle of each window position */
+	uint8_t blockSize;
+	uint8_t total; /* blocks */
+	uint8_t winSize;
+	uint8_t winStart;  /* first block of the window in flight */
+	uint8_t sendMask;  /* window positions still to send */
+	uint8_t ackedMask; /* window positions acknowledged */
+	uint8_t retries;
+	uint8_t nwkStatus; /* of the last block NWK could not send, 0 if none */
+	uint8_t radius;
+	uint8_t handles[FRAG_WINDOW_MAX]; /* NWK handle of each window position */
 	addrExt_t dstExt;
 	apsdeDataConf_t cnf; /* sent when the transaction ends */
 } _attribute_aligned_(4) fragTx_t;
@@ -64,25 +64,25 @@ static fragTx_t tx;
 static ev_timer_event_t *txEvt; /* interframe delay or acknowledgement wait */
 
 /* Blocks of the window at winStart. */
-static u32 winLen(u32 winStart, u32 winSize, u32 total)
+static uint32_t winLen(uint32_t winStart, uint32_t winSize, uint32_t total)
 {
-	u32 rest = total - winStart;
+	uint32_t rest = total - winStart;
 
 	return rest < winSize ? rest : winSize;
 }
 
-static u8 maskOf(u8 n)
+static uint8_t maskOf(uint8_t n)
 {
-	return (u8)((1u << n) - 1u);
+	return (uint8_t)((1u << n) - 1u);
 }
 
 /* Octet count of the positions of the window in flight is winLen; this is its
  * mask. */
-static u8 txWindow(void);
+static uint8_t txWindow(void);
 
-static u8 apsWindow(void)
+static uint8_t apsWindow(void)
 {
-	u8 w = aps_ib.aps_max_window_size;
+	uint8_t w = aps_ib.aps_max_window_size;
 
 	if (w == 0) {
 		w = 1;
@@ -90,21 +90,21 @@ static u8 apsWindow(void)
 	return w > FRAG_WINDOW_MAX ? FRAG_WINDOW_MAX : w;
 }
 
-static u32 interframeMs(void)
+static uint32_t interframeMs(void)
 {
-	u8 d = aps_ib.aps_interframe_delay;
+	uint8_t d = aps_ib.aps_interframe_delay;
 
 	return d == 0 ? FRAG_INTERFRAME_DEFAULT : d;
 }
 
-static u8 txWindow(void)
+static uint8_t txWindow(void)
 {
 	return maskOf(winLen(tx.winStart, tx.winSize, tx.total));
 }
 
 /* The confirm is read from the record, which is free by then: nothing writes
  * it before aps_confirm has taken what it needs. */
-static void txFinish(u8 status)
+static void txFinish(uint8_t status)
 {
 	zbi_timerStop(&txEvt);
 	ev_buf_free(tx.data);
@@ -113,15 +113,15 @@ static void txFinish(u8 status)
 }
 
 /* Sends window position pos as one block (2.2.8.4.5). */
-static u8 blockSend(u8 pos, bool ackReq)
+static uint8_t blockSend(uint8_t pos, bool ackReq)
 {
-	u8 idx = (u8)(tx.winStart + pos);
-	u16 off = (u16)idx * tx.blockSize;
-	u16 len = (u16)(tx.len - off);
-	u8 aux = tx.secure ? SS_APS_AUX_LEN(SS_KEYID_DATA, FALSE) : 0;
-	u8 handle, total;
+	uint8_t idx = (uint8_t)(tx.winStart + pos);
+	uint16_t off = (uint16_t)idx * tx.blockSize;
+	uint16_t len = (uint16_t)(tx.len - off);
+	uint8_t aux = tx.secure ? SS_APS_AUX_LEN(SS_KEYID_DATA, FALSE) : 0;
+	uint8_t handle, total;
 	zb_buf_t *nb;
-	u8 *apdu;
+	uint8_t *apdu;
 
 	if (len > tx.blockSize) {
 		len = tx.blockSize;
@@ -148,9 +148,9 @@ static u8 blockSend(u8 pos, bool ackReq)
 	apdu[9] = (idx == 0) ? tx.total : idx;
 	memcpy(nb->buf + FRAG_PAY_OFS, tx.data + off, (size_t)len);
 
-	total = (u8)(FRAG_HDR_LEN + aux + len);
+	total = (uint8_t)(FRAG_HDR_LEN + aux + len);
 	if (aux != 0) {
-		if (!ss_apsSecure(apdu, FRAG_HDR_LEN, (u8)len, tx.dstExt, SS_KEYID_DATA, FALSE)) {
+		if (!ss_apsSecure(apdu, FRAG_HDR_LEN, (uint8_t)len, tx.dstExt, SS_KEYID_DATA, FALSE)) {
 			zb_buf_free(nb);
 			return APS_STATUS_SECURITY_FAIL;
 		}
@@ -169,7 +169,7 @@ static int stepCb(void *arg);
 static void scheduleStep(void)
 {
 	tx.waiting = FALSE;
-	if (!zbi_timerStart(&txEvt, stepCb, (u32)interframeMs())) {
+	if (!zbi_timerStart(&txEvt, stepCb, (uint32_t)interframeMs())) {
 		txFinish(APS_STATUS_INTERNAL_BUF_FULL);
 	}
 }
@@ -178,7 +178,7 @@ static void scheduleStep(void)
  * out, what is missing is sent again. Returns the next period, -1 to stop. */
 static int sendStep(void)
 {
-	u8 pos, st;
+	uint8_t pos, st;
 	bool last;
 
 	if (!tx.used) {
@@ -191,7 +191,7 @@ static int sendStep(void)
 		}
 		tx.retries--;
 		tx.waiting = FALSE;
-		tx.sendMask = (u8)(txWindow() & ~tx.ackedMask);
+		tx.sendMask = (uint8_t)(txWindow() & ~tx.ackedMask);
 		return (int)interframeMs();
 	}
 	if (tx.sendMask == 0) {
@@ -201,7 +201,7 @@ static int sendStep(void)
 	for (pos = 0; !(tx.sendMask & (1u << pos)); pos++) {
 		/* the lowest set bit */
 	}
-	last = (tx.sendMask & (u8) ~(1u << pos)) == 0;
+	last = (tx.sendMask & (uint8_t) ~(1u << pos)) == 0;
 
 	st = blockSend(pos, last);
 	if (st == FRAG_NOBUF) {
@@ -211,7 +211,7 @@ static int sendStep(void)
 		txFinish(st);
 		return -1;
 	}
-	tx.sendMask = (u8)(tx.sendMask & ~(1u << pos));
+	tx.sendMask = (uint8_t)(tx.sendMask & ~(1u << pos));
 	return (int)interframeMs();
 }
 
@@ -226,14 +226,14 @@ static int stepCb(void *arg)
 	return zbi_timerNext(&txEvt, stepRun());
 }
 
-bool aps_fragAck(u16 src, const aps_hdr_t *h)
+bool aps_fragAck(uint16_t src, const aps_hdr_t *h)
 {
-	u8 mask, ack;
+	uint8_t mask, ack;
 
 	/* A data acknowledgement with the extended header, of this transaction
 	 * and its current window. */
 	if (!tx.used || (h->fc & (3 | APS_FC_ACKFMT | APS_FC_EXT)) != (APS_FC_ACK | APS_FC_EXT) ||
-	    (u8)(h->extFc - 1) > 1 || src != tx.dstShort || h->counter != tx.cnf.apsCnt ||
+	    (uint8_t)(h->extFc - 1) > 1 || src != tx.dstShort || h->counter != tx.cnf.apsCnt ||
 	    h->cluster != tx.cnf.clusterId || h->profile != tx.profile ||
 	    h->dstEp != tx.cnf.srcEndpoint || h->srcEp != tx.cnf.dstEndpoint ||
 	    h->block != tx.winStart) {
@@ -245,7 +245,7 @@ bool aps_fragAck(u16 src, const aps_hdr_t *h)
 	mask = txWindow();
 	ack = h->ackBits & mask;
 	if (ack == mask) {
-		tx.winStart = (u8)(tx.winStart + winLen(tx.winStart, tx.winSize, tx.total));
+		tx.winStart = (uint8_t)(tx.winStart + winLen(tx.winStart, tx.winSize, tx.total));
 		if (tx.winStart >= tx.total) {
 			txFinish(APS_STATUS_SUCCESS);
 			return TRUE;
@@ -254,15 +254,15 @@ bool aps_fragAck(u16 src, const aps_hdr_t *h)
 		ack = 0;
 	}
 	tx.ackedMask = ack;
-	tx.sendMask = (u8)(mask & ~ack);
+	tx.sendMask = (uint8_t)(mask & ~ack);
 	tx.retries = APS_MAX_FRAME_RETRIES;
 	scheduleStep();
 	return TRUE;
 }
 
-bool aps_fragNwkConfirm(u8 handle, u8 status)
+bool aps_fragNwkConfirm(uint8_t handle, uint8_t status)
 {
-	u8 i, n;
+	uint8_t i, n;
 
 	if (!tx.used) {
 		return FALSE;
@@ -282,9 +282,9 @@ bool aps_fragNwkConfirm(u8 handle, u8 status)
 	return FALSE;
 }
 
-u8 *aps_evInd(aps_data_ind_t *ind, const u8 *asdu, u16 len)
+uint8_t *aps_evInd(aps_data_ind_t *ind, const uint8_t *asdu, uint16_t len)
 {
-	u8 *d = ev_buf_allocate((u16)(sizeof *ind + 2u + len));
+	uint8_t *d = ev_buf_allocate((uint16_t)(sizeof *ind + 2u + len));
 
 	if (d == NULL) {
 		return NULL;
@@ -300,10 +300,10 @@ u8 *aps_evInd(aps_data_ind_t *ind, const u8 *asdu, u16 len)
 }
 
 /* A request to the device itself: indicated whole, without blocks. */
-static u8 selfDeliver(const aps_data_req_t *req, const u8 *asdu, u16 length)
+static uint8_t selfDeliver(const aps_data_req_t *req, const uint8_t *asdu, uint16_t length)
 {
 	aps_data_ind_t ind;
-	u8 *d;
+	uint8_t *d;
 
 	aps_selfInd(&ind, req, req->aps_addr.dst_endpoint, req->apsCnt, length);
 	d = aps_evInd(&ind, asdu, length);
@@ -311,20 +311,20 @@ static u8 selfDeliver(const aps_data_req_t *req, const u8 *asdu, u16 length)
 		return 10;
 	}
 	aps_reqConfirm(req, APS_STATUS_SUCCESS);
-	(void)tl_zbTaskPost(af_aps_data_fragment_entry, d); /* consumes d in any case */
+	(void)zb_TaskPost(af_aps_data_fragment_entry, d); /* consumes d in any case */
 	return 0;
 }
 
 /* The destination of the transaction being set up: its short address and,
  * when the request or the security needs it, its IEEE address. Returns the
  * status of a destination that cannot be used. */
-static u8 txDestination(const aps_data_req_t *req, bool secure)
+static uint8_t txDestination(const aps_data_req_t *req, bool secure)
 {
-	u16 idx = 0;
+	uint16_t idx = 0;
 
 	if (req->dst_addr_mode == APS_LONG_DSTADDR_WITHEP) {
 		memcpy(tx.dstExt, req->aps_addr.dst_ext_addr, sizeof(addrExt_t));
-		if (tl_zbShortAddrByExtAddr(&tx.dstShort, tx.dstExt, &idx) != 0 ||
+		if (zb_ShortAddrByExtAddr(&tx.dstShort, tx.dstExt, &idx) != 0 ||
 		    !ZBI_IS_UNICAST(tx.dstShort)) {
 			return APS_STATUS_NO_SHORT_ADDRESS;
 		}
@@ -337,17 +337,17 @@ static u8 txDestination(const aps_data_req_t *req, bool secure)
 	if (!ZBI_IS_UNICAST(tx.dstShort)) {
 		return APS_STATUS_NOT_SUPPORTED;
 	}
-	if (secure && tl_zbExtAddrByShortAddr(tx.dstShort, tx.dstExt, &idx) != 0) {
+	if (secure && zb_ExtAddrByShortAddr(tx.dstShort, tx.dstExt, &idx) != 0) {
 		return APS_STATUS_SECURITY_FAIL;
 	}
 	return APS_STATUS_SUCCESS;
 }
 
-u8 apsDataFragmentRequest(aps_data_req_t *dataReq, u8 *asdu, u16 length)
+uint8_t apsDataFragmentRequest(aps_data_req_t *dataReq, uint8_t *asdu, uint16_t length)
 {
-	u32 bs, total;
+	uint32_t bs, total;
 	bool secure;
-	u8 st;
+	uint8_t st;
 
 	if (tx.used) {
 		return 4;
@@ -391,8 +391,8 @@ u8 apsDataFragmentRequest(aps_data_req_t *dataReq, u8 *asdu, u16 length)
 	tx.secure = secure;
 	tx.nwkSecure = dataReq->enableNWKsecurity;
 	tx.len = length;
-	tx.blockSize = (u8)bs;
-	tx.total = (u8)total;
+	tx.blockSize = (uint8_t)bs;
+	tx.total = (uint8_t)total;
 	tx.winSize = apsWindow();
 	tx.sendMask = txWindow();
 	tx.retries = APS_MAX_FRAME_RETRIES;
@@ -407,18 +407,18 @@ u8 apsDataFragmentRequest(aps_data_req_t *dataReq, u8 *asdu, u16 length)
 /* ---- receiving ------------------------------------------------------------- */
 
 typedef struct {
-	u8 *ev; /* event buffer: indication, length, ASDU */
-	u16 src;
-	u16 blockSize; /* octets of every block but the last */
-	u16 totalLen;  /* ASDU length, known with the last block */
+	uint8_t *ev; /* event buffer: indication, length, ASDU */
+	uint16_t src;
+	uint16_t blockSize; /* octets of every block but the last */
+	uint16_t totalLen;  /* ASDU length, known with the last block */
 	bool active;   /* a reassembly, or a completed one still remembered */
 	bool completed;
-	u8 cnt;
-	u8 total;
-	u8 winStart; /* first block of the window being received */
-	u8 winSize;
+	uint8_t cnt;
+	uint8_t total;
+	uint8_t winStart; /* first block of the window being received */
+	uint8_t winSize;
 	bool winAcked; /* the window was acknowledged once */
-	u8 got;        /* blocks of the window, bit 0: winStart */
+	uint8_t got;        /* blocks of the window, bit 0: winStart */
 } _attribute_aligned_(4) fragRx_t;
 
 static fragRx_t rx;
@@ -441,27 +441,27 @@ static int rxTimeoutCb(void *arg)
 
 static bool rxArm(void)
 {
-	u32 ms = (u32)APS_MAX_FRAME_RETRIES * (u32)APS_ACK_EXPIRY * 1000u;
+	uint32_t ms = (uint32_t)APS_MAX_FRAME_RETRIES * (uint32_t)APS_ACK_EXPIRY * 1000u;
 
 	return zbi_timerStart(&rxEvt, rxTimeoutCb, ms);
 }
 
 static void rxDeliver(void)
 {
-	u8 *d = rx.ev;
+	uint8_t *d = rx.ev;
 	aps_data_ind_t *hdr = (aps_data_ind_t *)d;
 
 	zbi_put16(d + sizeof(aps_data_ind_t), rx.totalLen);
 	hdr->asduLength = rx.totalLen;
 	rx.ev = NULL;
 	rx.completed = TRUE;
-	tl_zbTaskPost(af_aps_data_fragment_entry, d);
+	zb_TaskPost(af_aps_data_fragment_entry, d);
 	rxArm();
 }
 
 /* Acknowledges a block of the reassembly with a window bitfield. */
 static void rxAck(const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured, bool nwkSecured,
-		  u8 block, u8 bits)
+		  uint8_t block, uint8_t bits)
 {
 	aps_ackSend(ind, h, secured, nwkSecured, block, bits);
 	rxArm();
@@ -471,15 +471,15 @@ static void rxAck(const aps_data_ind_t *ind, const aps_hdr_t *h, bool secured, b
  * block 0 is supported: the block size is taken from it. FALSE: not started. */
 static bool rxStart(const aps_data_ind_t *ind, const aps_hdr_t *h)
 {
-	u16 len = ind->asduLength;
-	u32 size = (u32)h->block * len;
+	uint16_t len = ind->asduLength;
+	uint32_t size = (uint32_t)h->block * len;
 	aps_data_ind_t hdr;
 
 	if (h->extFc != 1 || h->block == 0 || size > FRAG_ASDU_MAX) {
 		return FALSE;
 	}
 	hdr = *ind;
-	rx.ev = aps_evInd(&hdr, NULL, (u16)size);
+	rx.ev = aps_evInd(&hdr, NULL, (uint16_t)size);
 	if (rx.ev == NULL) {
 		return FALSE;
 	}
@@ -508,12 +508,12 @@ void aps_fragReceive(zb_buf_t *buf, const aps_data_ind_t *ind, const aps_hdr_t *
 		     bool nwkSecured)
 {
 	bool first = h->extFc == 1;
-	u16 len = ind->asduLength;
+	uint16_t len = ind->asduLength;
 	bool other;
-	u8 k, n;
+	uint8_t k, n;
 
 	if (APS_FC_TYPE(h->fc) != APS_FC_DATA || APS_FC_DELIVERY(h->fc) != APS_DELIVERY_UNICAST ||
-	    h->dstEp == 0xff || (u8)(h->extFc - 1) > 1 || len == 0) {
+	    h->dstEp == 0xff || (uint8_t)(h->extFc - 1) > 1 || len == 0) {
 		goto drop;
 	}
 	/* A delivered transaction is only remembered: the first block of another
@@ -534,7 +534,7 @@ void aps_fragReceive(zb_buf_t *buf, const aps_data_ind_t *ind, const aps_hdr_t *
 	}
 	if (k < rx.winStart) {
 		/* Acknowledged again (aps.md 8.2). */
-		rxAck(ind, h, secured, nwkSecured, (u8)((k / rx.winSize) * rx.winSize), 0xff);
+		rxAck(ind, h, secured, nwkSecured, (uint8_t)((k / rx.winSize) * rx.winSize), 0xff);
 		goto drop;
 	}
 	if (k >= rx.winStart + rx.winSize || (k != rx.total - 1 && len != rx.blockSize) ||
@@ -542,10 +542,10 @@ void aps_fragReceive(zb_buf_t *buf, const aps_data_ind_t *ind, const aps_hdr_t *
 		goto drop;
 	}
 	if (!(rx.got & (1u << (k - rx.winStart)))) {
-		memcpy(rx.ev + FRAG_EV_HDR + (u32)k * rx.blockSize, ind->asdu, len);
-		rx.got |= (u8)(1u << (k - rx.winStart));
+		memcpy(rx.ev + FRAG_EV_HDR + (uint32_t)k * rx.blockSize, ind->asdu, len);
+		rx.got |= (uint8_t)(1u << (k - rx.winStart));
 		if (k == rx.total - 1) {
-			rx.totalLen = (u16)((u32)k * rx.blockSize + len);
+			rx.totalLen = (uint16_t)((uint32_t)k * rx.blockSize + len);
 		}
 	}
 
@@ -553,12 +553,12 @@ void aps_fragReceive(zb_buf_t *buf, const aps_data_ind_t *ind, const aps_hdr_t *
 	if (k == rx.winStart + n - 1 || rx.winAcked) {
 		/* 1 for received blocks and for positions beyond the window or
 		 * the last block (aps.md 8.2). */
-		u8 bits = (u8)(rx.got | ~maskOf(n));
+		uint8_t bits = (uint8_t)(rx.got | ~maskOf(n));
 
 		rxAck(ind, h, secured, nwkSecured, rx.winStart, bits);
 		rx.winAcked = TRUE;
 		if (bits == 0xff) {
-			rx.winStart = (u8)(rx.winStart + n);
+			rx.winStart = (uint8_t)(rx.winStart + n);
 			rx.winAcked = FALSE;
 			rx.got = 0;
 			if (rx.winStart >= rx.total) {

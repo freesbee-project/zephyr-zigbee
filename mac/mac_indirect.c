@@ -26,23 +26,23 @@ enum {
 struct mac_trans_s {
 	mac_trans_t *next;
 	mac_txFrame_t f; /* the copy of the frame lies directly behind */
-	u16 remaining;   /* whole seconds until expiry */
-	u8 addrMode;
-	u8 state;   /* TRANS_* */
-	u8 expired; /* lifetime over; decided when the frame is idle */
-	u8 addr[sizeof(addrExt_t)];
+	uint16_t remaining;   /* whole seconds until expiry */
+	uint8_t addrMode;
+	uint8_t state;   /* TRANS_* */
+	uint8_t expired; /* lifetime over; decided when the frame is idle */
+	uint8_t addr[sizeof(addrExt_t)];
 } _attribute_aligned_(4);
 
 /* Oldest first. Written in main context, read in the radio interrupt; main
  * context changes it only with interrupts masked. */
 static mac_trans_t *transHead;
 
-#define TRANS_ADDR_LEN(mode) ((u8)((mode) == ZB_ADDR_64BIT_DEV ? sizeof(addrExt_t) : 2))
+#define TRANS_ADDR_LEN(mode) ((uint8_t)((mode) == ZB_ADDR_64BIT_DEV ? sizeof(addrExt_t) : 2))
 
 /* TRUE when t is for exactly this address. */
-static _attribute_ram_code_ bool transIs(const mac_trans_t *t, u8 mode, const u8 *addr)
+static _attribute_ram_code_ bool transIs(const mac_trans_t *t, uint8_t mode, const uint8_t *addr)
 {
-	u8 i;
+	uint8_t i;
 
 	if (t->addrMode != mode) {
 		return 0;
@@ -69,21 +69,21 @@ static void transUnlink(mac_trans_t *t)
 }
 
 /* Lifetime in whole seconds (mac.md 8.2). */
-static u16 transLifeSeconds(void)
+static uint16_t transLifeSeconds(void)
 {
-	u32 s = (u32)g_zbMacPib.transactionPersistenceTime * PERSISTENCE_UNIT_US / 1000000ul;
+	uint32_t s = (uint32_t)g_zbMacPib.transactionPersistenceTime * PERSISTENCE_UNIT_US / 1000000ul;
 
-	return (u16)(s + ZB_MAC_EXT_EXPEIRY_CNT);
+	return (uint16_t)(s + ZB_MAC_EXT_EXPEIRY_CNT);
 }
 
 /* Interrupt context, from the receive path (mac.md 8.3). */
-_attribute_ram_code_ u8 tl_zbMacPendingDataCheck(u8 addrMode, u8 *address, u8 send)
+_attribute_ram_code_ uint8_t zb_MacPendingDataCheck(uint8_t addrMode, uint8_t *address, uint8_t send)
 {
 	mac_trans_t *t;
 	mac_trans_t *oldest = NULL;
 	bool any = 0;
 	bool busy = 0;
-	u32 r;
+	uint32_t r;
 
 	if (address == NULL ||
 	    (addrMode != ZB_ADDR_16BIT_DEV_OR_BROADCAST && addrMode != ZB_ADDR_64BIT_DEV)) {
@@ -112,12 +112,12 @@ _attribute_ram_code_ u8 tl_zbMacPendingDataCheck(u8 addrMode, u8 *address, u8 se
 
 /* Takes a copy of the frame; the frame stays with the caller. Nothing is
  * queued on failure and no confirm follows; the caller confirms. */
-u8 mac_indirectAdd(const mac_txFrame_t *f, u8 addrMode, const u8 *addr)
+uint8_t mac_indirectAdd(const mac_txFrame_t *f, uint8_t addrMode, const uint8_t *addr)
 {
 	mac_trans_t *t;
 	mac_trans_t **tail;
-	u16 count = 0;
-	u32 r;
+	uint16_t count = 0;
+	uint32_t r;
 
 	if (addr == NULL ||
 	    (addrMode != ZB_ADDR_16BIT_DEV_OR_BROADCAST && addrMode != ZB_ADDR_64BIT_DEV) ||
@@ -133,12 +133,12 @@ u8 mac_indirectAdd(const mac_txFrame_t *f, u8 addrMode, const u8 *addr)
 		return MAC_STA_TRANSACTION_OVERFLOW;
 	}
 
-	t = (mac_trans_t *)ev_buf_allocate((u16)(sizeof(mac_trans_t) + f->len));
+	t = (mac_trans_t *)ev_buf_allocate((uint16_t)(sizeof(mac_trans_t) + f->len));
 	if (t == NULL) {
 		return MAC_STA_TRANSACTION_OVERFLOW;
 	}
 	t->f = *f;
-	t->f.frame = (u8 *)(t + 1);
+	t->f.frame = (uint8_t *)(t + 1);
 	t->f.trans = t;
 	memcpy(t->f.frame, f->frame, f->len);
 	t->addrMode = addrMode;
@@ -158,11 +158,11 @@ u8 mac_indirectAdd(const mac_txFrame_t *f, u8 addrMode, const u8 *addr)
 /* Completion of a frame sent from a transaction. TRUE when it must now be
  * confirmed: delivered, or failed after its lifetime ended. The copy is freed
  * then, so f->frame is no longer valid after a TRUE result. */
-bool mac_indirectTxDone(const mac_txFrame_t *f, u8 status)
+bool mac_indirectTxDone(const mac_txFrame_t *f, uint8_t status)
 {
 	mac_trans_t *t = f->trans;
 	bool done;
-	u32 r;
+	uint32_t r;
 
 	if (t == NULL) {
 		return 0;
@@ -178,14 +178,14 @@ bool mac_indirectTxDone(const mac_txFrame_t *f, u8 status)
 	drv_restore_irq(r);
 
 	if (done) {
-		ev_buf_free((u8 *)t);
+		ev_buf_free((uint8_t *)t);
 	}
 	return done;
 }
 
 /* Confirms a transaction that ended without being sent. The frame is still
  * the copy; for data it is the request buffer. */
-static void transConfirm(mac_trans_t *t, u8 status)
+static void transConfirm(mac_trans_t *t, uint8_t status)
 {
 	if (t->f.kind == MAC_TXK_DATA) {
 		mac_dataConfirm(t->f.buf, status, TRANS_RSSI_NONE);
@@ -198,7 +198,7 @@ static void transConfirm(mac_trans_t *t, u8 status)
 static mac_trans_t *takeExpired(void)
 {
 	mac_trans_t *t;
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	for (t = transHead; t; t = t->next) {
 		if (t->expired && t->state != TRANS_SENDING) {
@@ -217,7 +217,7 @@ static mac_trans_t *takeExpired(void)
 void mac_secondTick(void)
 {
 	mac_trans_t *t;
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	for (t = transHead; t; t = t->next) {
 		if (t->remaining == 0) {
@@ -230,19 +230,19 @@ void mac_secondTick(void)
 
 	while ((t = takeExpired()) != NULL) {
 		transConfirm(t, MAC_STA_TRANSACTION_EXPIRED);
-		ev_buf_free((u8 *)t);
+		ev_buf_free((uint8_t *)t);
 	}
 }
 
 /* Sends the oldest announced transaction for a child that polled (mac.md
  * 8.2). Nothing is sent while a frame for the same child is in the queue. */
-static void sendAnnounced(u8 mode, const u8 *addr)
+static void sendAnnounced(uint8_t mode, const uint8_t *addr)
 {
 	mac_trans_t *t = NULL;
 	mac_trans_t *x;
-	u16 count = 0;
+	uint16_t count = 0;
 	bool busy = 0;
-	u32 r = drv_disable_irq();
+	uint32_t r = drv_disable_irq();
 
 	for (x = transHead; x; x = x->next) {
 		if (!transIs(x, mode, addr)) {
@@ -267,7 +267,7 @@ static void sendAnnounced(u8 mode, const u8 *addr)
 	if (count > 1) {
 		t->f.frame[0] |= FCF_LOW_PENDING;
 	} else {
-		t->f.frame[0] &= (u8)~FCF_LOW_PENDING;
+		t->f.frame[0] &= (uint8_t)~FCF_LOW_PENDING;
 	}
 
 	if (mac_txEnqueue(&t->f) != MAC_SUCCESS) {
@@ -280,21 +280,21 @@ static void sendAnnounced(u8 mode, const u8 *addr)
 void mac_rxDataReq(mac_rxFrame_t *rx)
 {
 	mac_mlme_poll_ind_t ind;
-	tl_zb_addr_t child = rx->hdr.src;
-	u8 mode = rx->hdr.srcMode;
+	zb_addr_t child = rx->hdr.src;
+	uint8_t mode = rx->hdr.srcMode;
 
 	if (mode != ZB_ADDR_16BIT_DEV_OR_BROADCAST && mode != ZB_ADDR_64BIT_DEV) {
 		zb_buf_free(rx->buf);
 		return;
 	}
 
-	sendAnnounced(mode, (const u8 *)&child);
+	sendAnnounced(mode, (const uint8_t *)&child);
 
 	ind.addrMode = mode;
 	ind.devAddr = child;
 	memcpy(rx->buf->buf, &ind, sizeof ind);
 	/* Overflow leaves the buffer with us; the indication is dropped. */
-	if (tl_zbPrimitivePost(TL_Q_MAC2NWK, MAC_MLME_POLL_IND, rx->buf) != ZB_RET_OK) {
+	if (zb_PrimitivePost(ZB_Q_MAC2NWK, MAC_MLME_POLL_IND, rx->buf) != ZB_RET_OK) {
 		zb_buf_free(rx->buf);
 	}
 }

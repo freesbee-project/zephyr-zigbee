@@ -6,7 +6,7 @@
 #include "mac_int.h"
 
 /* 14.1 */
-tl_zb_mac_ctx_t g_zbMacCtx;
+zb_mac_ctx_t g_zbMacCtx;
 
 /* 4.3: NULL until the application registers its table. */
 mac_appIndCb_t *macAppIndCb;
@@ -23,8 +23,8 @@ static void pibSetDefaults(void)
 {
 	g_zbMacPib = macPibDefault;
 	generateIEEEAddr();
-	g_zbMacPib.seqNum = (u8)ZB_RANDOM();
-	g_zbMacPib.beaconSeqNum = (u8)ZB_RANDOM();
+	g_zbMacPib.seqNum = (uint8_t)ZB_RANDOM();
+	g_zbMacPib.beaconSeqNum = (uint8_t)ZB_RANDOM();
 	if (g_zbMacPib.maxBe < g_zbMacPib.minBe) {
 		g_zbMacPib.maxBe = g_zbMacPib.minBe;
 	}
@@ -47,7 +47,7 @@ static void reserveCmdBuffer(void)
 	g_zbMacCtx.txRawDataBuf = b->buf;
 }
 
-void tl_zbMacInit(u8 coldReset)
+void zb_MacInit(uint8_t coldReset)
 {
 	g_zbMacCtx.status = ZB_MAC_STATE_NORMAL;
 	g_zbMacCtx.indirectData = 0;
@@ -60,7 +60,7 @@ void tl_zbMacInit(u8 coldReset)
 	reserveCmdBuffer();
 
 	mac_trxInit();
-	tl_zbMacChannelSet(g_zbMacPib.phyChannelCur);
+	zb_MacChannelSet(g_zbMacPib.phyChannelCur);
 
 	mac_txInit();
 	mac_dataInit();
@@ -70,27 +70,27 @@ void tl_zbMacInit(u8 coldReset)
 #endif
 }
 
-void tl_zbMacReset(void)
+void zb_MacReset(void)
 {
 	pibSetDefaults();
 }
 
-void tl_zbMacChannelSet(u8 chan)
+void zb_MacChannelSet(uint8_t chan)
 {
-	if (chan < TL_ZB_MAC_CHANNEL_START || chan > TL_ZB_MAC_CHANNEL_STOP) {
+	if (chan < ZB_MAC_CHANNEL_START || chan > ZB_MAC_CHANNEL_STOP) {
 		return;
 	}
 	rf_setChannel(chan);
 	g_zbMacCtx.curChannel = chan;
 }
 
-/* One message from TL_Q_NWK2MAC, by its primitive. Unknown or unsupported
+/* One message from ZB_Q_NWK2MAC, by its primitive. Unknown or unsupported
  * primitives are released. */
 static void reqDispatch(zb_buf_t *buf)
 {
 	switch (buf->hdr.id) {
 	case MAC_MCPS_DATA_REQ:
-		tl_zbMacMcpsDataRequestProc(buf);
+		zb_MacMcpsDataRequestProc(buf);
 		break;
 	case MAC_MLME_SCAN_REQ:
 		mac_scanReq(buf);
@@ -122,11 +122,11 @@ static void reqDispatch(zb_buf_t *buf)
 	}
 }
 
-void tl_zbMacTaskProc(void)
+void zb_MacTaskProc(void)
 {
-	tl_zb_task_t t;
+	zb_task_t t;
 
-	if (tl_zbTaskQPop(TL_Q_NWK2MAC, &t) != NULL && t.data != NULL) {
+	if (zb_TaskQPop(ZB_Q_NWK2MAC, &t) != NULL && t.data != NULL) {
 		reqDispatch((zb_buf_t *)t.data);
 	}
 	mac_txPoll();
@@ -136,7 +136,7 @@ void tl_zbMacTaskProc(void)
 
 /* Completion of a queued frame, in main context. An indirect frame is first
  * offered to the transaction code, which decides whether it is confirmed now. */
-void mac_txDone(const mac_txFrame_t *f, u8 status, s8 rssi)
+void mac_txDone(const mac_txFrame_t *f, uint8_t status, int8_t rssi)
 {
 #if ZB_ROUTER_ROLE
 	if (f->trans != NULL && !mac_indirectTxDone(f, status)) {

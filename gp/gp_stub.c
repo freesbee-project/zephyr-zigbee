@@ -40,57 +40,57 @@ gp_data_ind_entry_t g_gpDataIndSecReqTab[GP_DATA_IND_SEC_REQ_TAB_NUM];
 gp_data_req_pending_t gpTxQueue;
 
 static gp_stubCb_t *gpCb;
-static u8 gpHandleNext = GP_HANDLE_MIN;
+static uint8_t gpHandleNext = GP_HANDLE_MIN;
 
 /* A GPDF as far as its structure goes (gp.md 2). Pointers refer to the frame. */
 typedef struct {
-	u32 srcId;
-	u32 counter;
-	u32 mic;
-	const u8 *asdu;
-	u8 frameType;
+	uint32_t srcId;
+	uint32_t counter;
+	uint32_t mic;
+	const uint8_t *asdu;
+	uint8_t frameType;
 	bool autoComm;
 	bool ext;
 	bool rxAfterTx;
 	bool direction;
-	u8 appId;
-	u8 level;
-	u8 keyBit;
-	u8 endpoint;
-	u8 asduLen;
+	uint8_t appId;
+	uint8_t level;
+	uint8_t keyBit;
+	uint8_t endpoint;
+	uint8_t asduLen;
 } _attribute_aligned_(4) gpStubFrame_t;
 
 /* One octet of a frame control field, from its bit structure. */
-static u8 gpFcOctet(gp_nwkHdrFrameCtrl_t fc)
+static uint8_t gpFcOctet(gp_nwkHdrFrameCtrl_t fc)
 {
-	u8 v;
+	uint8_t v;
 
 	memcpy(&v, &fc, sizeof v);
 	return v;
 }
 
-static u8 gpExtOctet(gp_extNwkFrameCtrl_t ext)
+static uint8_t gpExtOctet(gp_extNwkFrameCtrl_t ext)
 {
-	u8 v;
+	uint8_t v;
 
 	memcpy(&v, &ext, sizeof v);
 	return v;
 }
 
 /* p and len lie behind the primitive area, inside the data area. */
-static bool gpInBuf(const zb_buf_t *buf, const u8 *p, u16 len)
+static bool gpInBuf(const zb_buf_t *buf, const uint8_t *p, uint16_t len)
 {
-	const u8 *end = buf->buf + ZB_BUF_SIZE;
+	const uint8_t *end = buf->buf + ZB_BUF_SIZE;
 
-	return p != NULL && p >= buf->buf + GP_PRIM_HEAD && p <= end && len <= (u16)(end - p);
+	return p != NULL && p >= buf->buf + GP_PRIM_HEAD && p <= end && len <= (uint16_t)(end - p);
 }
 
 /* Structure of a received GPDF, every length checked before it is read.
  * FALSE for a frame that is malformed or whose parts this stub cannot read. */
-static bool gpFrameParse(const u8 *f, u8 len, gpStubFrame_t *r)
+static bool gpFrameParse(const uint8_t *f, uint8_t len, gpStubFrame_t *r)
 {
-	u8 fc, e;
-	u8 pos = 1;
+	uint8_t fc, e;
+	uint8_t pos = 1;
 
 	memset(r, 0, sizeof *r);
 	if (f == NULL || len < 1) {
@@ -146,12 +146,12 @@ static bool gpFrameParse(const u8 *f, u8 len, gpStubFrame_t *r)
 		r->counter = zbi_get32(f + pos);
 		pos += 4;
 		r->mic = zbi_get32(f + len - 4);
-		r->asduLen = (u8)(len - pos - 4);
+		r->asduLen = (uint8_t)(len - pos - 4);
 	} else {
 		if (len < pos + 1) {
 			return FALSE;
 		}
-		r->asduLen = (u8)(len - pos);
+		r->asduLen = (uint8_t)(len - pos);
 	}
 	r->asdu = f + pos;
 	return TRUE;
@@ -187,8 +187,8 @@ void cGp_mcpsDataInd(void *arg)
 	d.gpMpduLen = ind.msduLength;
 	d.srcPanId = ind.srcPanId;
 	d.dstPanId = ind.dstPanId;
-	memcpy(&d.srcAddr, &ind.srcAddr.addr, sizeof(tl_zb_addr_t));
-	memcpy(&d.dstAddr, &ind.dstAddr.addr, sizeof(tl_zb_addr_t));
+	memcpy(&d.srcAddr, &ind.srcAddr.addr, sizeof(zb_addr_t));
+	memcpy(&d.dstAddr, &ind.dstAddr.addr, sizeof(zb_addr_t));
 	d.srcAddrMode = ind.srcAddr.addrMode;
 	d.dstAddrMode = ind.dstAddr.addrMode;
 	d.rssi = buf->hdr.rssi;
@@ -200,7 +200,7 @@ void cGp_mcpsDataInd(void *arg)
 
 /* Transmits a cgp_data_req_t held in a buffer, from a timer. The frame lies
  * behind the primitive; the MAC reads the request before it writes its header. */
-s32 cGp_dataReq(void *arg)
+int32_t cGp_dataReq(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	cgp_data_req_t r;
@@ -233,7 +233,7 @@ s32 cGp_dataReq(void *arg)
 	/* The MAC always uses CSMA-CA, so the CSMA option is not passed on. */
 	m.txOptions = r.txOptions.useMACACK ? MAC_TX_OPTION_ACKNOWLEDGED_BIT : 0;
 	memcpy(buf->buf, &m, sizeof m);
-	tl_zbMacMcpsDataRequest(buf);
+	zb_MacMcpsDataRequest(buf);
 	return -1;
 }
 
@@ -253,7 +253,7 @@ void cGp_dataCnf(void *arg)
 
 /* ---- dedicated stub: confirms (gp.md 3) ----------------------------------- */
 
-static void gpConfirm(u8 status, u8 handle)
+static void gpConfirm(uint8_t status, uint8_t handle)
 {
 	gp_data_cnf_t c;
 
@@ -279,8 +279,8 @@ void cGpDataCnfHandler(void *arg)
 
 /* ---- dedicated stub: tables (gp.md 4) ------------------------------------- */
 
-gp_nwkHdrFrameCtrl_t gpNwkHdrFrameCtrlBuild(u8 frameType, bool autoComm, u8 appId, u8 secLevel,
-					    u8 secKey, bool rxAfterTx, bool direction,
+gp_nwkHdrFrameCtrl_t gpNwkHdrFrameCtrlBuild(uint8_t frameType, bool autoComm, uint8_t appId, uint8_t secLevel,
+					    uint8_t secKey, bool rxAfterTx, bool direction,
 					    gp_extNwkFrameCtrl_t *pExtNwkFrameCtrl)
 {
 	gp_nwkHdrFrameCtrl_t fc;
@@ -305,7 +305,7 @@ gp_nwkHdrFrameCtrl_t gpNwkHdrFrameCtrlBuild(u8 frameType, bool autoComm, u8 appI
 
 void gpStubCbInit(gp_stubCb_t *cb)
 {
-	u8 i;
+	uint8_t i;
 
 	gpTxQueueFree();
 	for (i = 0; i < GP_DATA_IND_SEC_REQ_TAB_NUM; i++) {
@@ -333,7 +333,7 @@ void gpTxQueueMaintenceClear(void)
 
 gp_data_ind_entry_t *gpDataIndEntryFreeGet(void)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < GP_DATA_IND_SEC_REQ_TAB_NUM; i++) {
 		if (!g_gpDataIndSecReqTab[i].used) {
@@ -357,17 +357,17 @@ void gpDataIndSecReqEntryClear(gp_data_ind_entry_t *pEntry)
 	pEntry->used = 0;
 }
 
-u8 dGpStubHandleGet(void)
+uint8_t dGpStubHandleGet(void)
 {
-	u8 h = gpHandleNext;
+	uint8_t h = gpHandleNext;
 
-	gpHandleNext = (h >= GP_HANDLE_MAX) ? GP_HANDLE_MIN : (u8)(h + 1);
+	gpHandleNext = (h >= GP_HANDLE_MAX) ? GP_HANDLE_MIN : (uint8_t)(h + 1);
 	return h;
 }
 
-gp_data_ind_entry_t *gpDataIndGet(u8 handle)
+gp_data_ind_entry_t *gpDataIndGet(uint8_t handle)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < GP_DATA_IND_SEC_REQ_TAB_NUM; i++) {
 		if (g_gpDataIndSecReqTab[i].used &&
@@ -380,7 +380,7 @@ gp_data_ind_entry_t *gpDataIndGet(u8 handle)
 
 /* ---- dedicated stub: receive (gp.md 4) ------------------------------------ */
 
-/* cGp_dataReq returns s32, a timer callback int: they differ where int is
+/* cGp_dataReq returns int32_t, a timer callback int: they differ where int is
  * 16 bits. */
 static int dataReqCb(void *arg)
 {
@@ -395,9 +395,9 @@ static void gpReplySend(const gp_data_req_t *q, bool maint)
 	gp_extNwkFrameCtrl_t ext;
 	cgp_data_req_t cr;
 	zb_buf_t *rb;
-	u16 n, off;
-	u8 *p;
-	u8 hdrLen;
+	uint16_t n, off;
+	uint8_t *p;
+	uint8_t hdrLen;
 
 	if (maint) {
 		fc = gpNwkHdrFrameCtrlBuild(GP_NWK_FRAME_TYPE_MAINTENANCE, FALSE, GP_APP_ID_SRC_ID,
@@ -406,9 +406,9 @@ static void gpReplySend(const gp_data_req_t *q, bool maint)
 	} else {
 		fc = gpNwkHdrFrameCtrlBuild(GP_NWK_FRAME_TYPE_DATA, FALSE, q->appId, 0, 0, FALSE,
 					    TRUE, &ext);
-		hdrLen = (u8)(2 + ((q->appId == GP_APP_ID_SRC_ID) ? 4 : 1));
+		hdrLen = (uint8_t)(2 + ((q->appId == GP_APP_ID_SRC_ID) ? 4 : 1));
 	}
-	n = (u16)(hdrLen + 1 + q->gpdAsduLen);
+	n = (uint16_t)(hdrLen + 1 + q->gpdAsduLen);
 	if (n > GP_MAX_FRAME || ZB_BUF_SIZE - 2 - n < GP_PRIM_HEAD + GP_REPLY_HEAD) {
 		return;
 	}
@@ -416,7 +416,7 @@ static void gpReplySend(const gp_data_req_t *q, bool maint)
 	if (rb == NULL) {
 		return;
 	}
-	off = (u16)(ZB_BUF_SIZE - 2 - n);
+	off = (uint16_t)(ZB_BUF_SIZE - 2 - n);
 	p = rb->buf + off;
 	*p++ = gpFcOctet(fc);
 	if (!maint) {
@@ -434,7 +434,7 @@ static void gpReplySend(const gp_data_req_t *q, bool maint)
 
 	memset(&cr, 0, sizeof cr);
 	cr.gpMpdu = rb->buf + off;
-	cr.gpMpduLen = (u8)n;
+	cr.gpMpduLen = (uint8_t)n;
 	cr.dstPanId = MAC_SHORT_ADDR_BROADCAST;
 	cr.srcAddrMode = ZB_ADDR_NO_ADDR;
 	if (!maint && q->appId == GP_APP_ID_GPD) {
@@ -457,7 +457,7 @@ static void gpReplySend(const gp_data_req_t *q, bool maint)
 /* Sends the queued frame in reply to a frame of the given GPD if the queue
  * holds one for it. maint: the reply to a maintenance frame, which is the
  * queued SrcID 0 entry of application 0. */
-static void gpReplyTo(bool maint, u8 appId, gpdId_t gpdId, u8 endpoint)
+static void gpReplyTo(bool maint, uint8_t appId, gpdId_t gpdId, uint8_t endpoint)
 {
 	const gp_data_req_t *q;
 
@@ -500,14 +500,14 @@ void dGp_dataInd(void *arg)
 	gp_sec_req_t req;
 	zb_buf_t *rb;
 	gpdId_t id;
-	u8 n, cmd, handle;
-	u16 off;
-	u32 counter;
+	uint8_t n, cmd, handle;
+	uint16_t off;
+	uint32_t counter;
 
 	memcpy(&ind, buf->buf, sizeof ind);
 	n = ind.gpMpduLen;
 	if (!gpInBuf(buf, ind.gpMpdu, n) || !gpFrameParse(ind.gpMpdu, n, &r) ||
-	    (u16)(ZB_BUF_SIZE - n) < sizeof gi) {
+	    (uint16_t)(ZB_BUF_SIZE - n) < sizeof gi) {
 		zb_buf_free(buf);
 		return;
 	}
@@ -555,7 +555,7 @@ void dGp_dataInd(void *arg)
 
 	/* The indication takes the start of the buffer, so the frame moves to its
 	 * end first; the command identifier keeps its offset in the frame. */
-	off = (u16)(r.asdu - ind.gpMpdu);
+	off = (uint16_t)(r.asdu - ind.gpMpdu);
 	memmove(buf->buf + ZB_BUF_SIZE - n, ind.gpMpdu, n);
 	memset(&gi, 0, sizeof gi);
 	gi.gpdAsdu = buf->buf + ZB_BUF_SIZE - n + off;
@@ -564,7 +564,7 @@ void dGp_dataInd(void *arg)
 	gi.srcId = (r.appId == GP_APP_ID_SRC_ID) ? r.srcId : 0;
 	gi.gpdSecFrameCnt = counter;
 	gi.mic = r.mic;
-	memcpy(&gi.srcAddr, &ind.srcAddr, sizeof(tl_zb_addr_t));
+	memcpy(&gi.srcAddr, &ind.srcAddr, sizeof(zb_addr_t));
 	gi.srcPanId = ind.srcPanId;
 	gi.autoCommissioning = r.autoComm;
 	gi.rxAfterTx = r.rxAfterTx;
@@ -612,7 +612,7 @@ void gpSecRsp(void *arg)
 	gp_sec_rsp_t s;
 	gp_data_ind_entry_t *e;
 	gp_data_ind_t *gi;
-	u8 secStatus = GP_DATA_IND_STATUS_SEC_SUCCESS;
+	uint8_t secStatus = GP_DATA_IND_STATUS_SEC_SUCCESS;
 	bool ok = TRUE;
 	bool verified = FALSE;
 	bool replyWanted;
@@ -689,7 +689,7 @@ void gpSecRsp(void *arg)
  * GP-SEC.response do not age. */
 void gp_secondTick(void)
 {
-	u8 i;
+	uint8_t i;
 	gp_data_ind_entry_t *e;
 
 	for (i = 0; i < GP_DATA_IND_SEC_REQ_TAB_NUM; i++) {
@@ -707,7 +707,7 @@ void gp_secondTick(void)
 
 /* ---- dedicated stub: transmit queue (gp.md 5) ------------------------------ */
 
-static bool gpIdMatch(const gp_data_req_t *q, u8 appId, gpdId_t gpdId, u8 endpoint, bool useEp)
+static bool gpIdMatch(const gp_data_req_t *q, uint8_t appId, gpdId_t gpdId, uint8_t endpoint, bool useEp)
 {
 	if (q->appId != appId) {
 		return FALSE;
@@ -726,7 +726,7 @@ void gpDataReq(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	gp_data_req_t req;
-	u8 status, handle;
+	uint8_t status, handle;
 	bool match;
 
 	memcpy(&req, buf->buf, sizeof req);
@@ -776,8 +776,8 @@ void gpTranimitGPDF(gp_data_req_t *pGpDataReq)
 {
 	zb_buf_t *buf;
 	gp_data_req_t tmp;
-	u16 off;
-	u8 n;
+	uint16_t off;
+	uint8_t n;
 
 	if (pGpDataReq == NULL) {
 		return;
@@ -790,7 +790,7 @@ void gpTranimitGPDF(gp_data_req_t *pGpDataReq)
 	if (buf == NULL) {
 		return;
 	}
-	off = (u16)(ZB_BUF_SIZE - n);
+	off = (uint16_t)(ZB_BUF_SIZE - n);
 	pGpDataReq->gpepHandle = (pGpDataReq->gpdCmdId == GP_CMD_CHANNEL_CONFIGURATION)
 					 ? GP_HANDLE_CHANNEL_CONFIGURATION
 					 : dGpStubHandleGet();
@@ -802,7 +802,7 @@ void gpTranimitGPDF(gp_data_req_t *pGpDataReq)
 	tmp.gpdAsduLen = n;
 	memcpy(buf->buf, &tmp, sizeof tmp);
 	/* The task queue releases buf if it cannot take the task. */
-	TL_SCHEDULE_TASK(gpDataReq, buf);
+	ZB_SCHEDULE_TASK(gpDataReq, buf);
 }
 
 #endif /* ZB_ROUTER_ROLE */

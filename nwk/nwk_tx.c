@@ -24,35 +24,35 @@
 	(sizeof(zb_mscp_data_req_t) > sizeof(zb_mscp_data_conf_t) ? sizeof(zb_mscp_data_req_t)     \
 								  : sizeof(zb_mscp_data_conf_t))
 
-#define TX_INTERPAN_FC      ((u16)FRAME_TYPE_INTERPAN | (2u << 2))
+#define TX_INTERPAN_FC      ((uint16_t)FRAME_TYPE_INTERPAN | (2u << 2))
 #define TX_PROTOCOL_VERSION 2
 
-/* Set by tl_edBrcDataSkipParentSet (nwk.md 2). */
+/* Set by zb_edBrcDataSkipParentSet (nwk.md 2). */
 static bool edBrcSkipParent;
 
-static bool txOwn(u8 handle)
+static bool txOwn(uint8_t handle)
 {
 	return handle != NWK_INTERNAL_DATA_RECEIVED_HANDLE;
 }
 
 /* frame ... frame + len must lie behind the reserved head, inside the data
  * area. */
-static bool txRoomOk(const zb_buf_t *buf, const u8 *frame, u16 len)
+static bool txRoomOk(const zb_buf_t *buf, const uint8_t *frame, uint16_t len)
 {
-	const u8 *start = buf->buf + TX_RESERVED_HEAD;
-	const u8 *end = buf->buf + ZB_BUF_SIZE;
+	const uint8_t *start = buf->buf + TX_RESERVED_HEAD;
+	const uint8_t *end = buf->buf + ZB_BUF_SIZE;
 
-	return frame >= start && frame <= end && len <= (u16)(end - frame);
+	return frame >= start && frame <= end && len <= (uint16_t)(end - frame);
 }
 
-static void txFail(nwk_frame_t *f, u16 macDst, u8 status)
+static void txFail(nwk_frame_t *f, uint16_t macDst, uint8_t status)
 {
 	nwk_txDone(f->buf, f->handle, status, f->hdr.dstAddr, macDst, txOwn(f->handle));
 }
 
 /* ---- confirms to APS --------------------------------------------------- */
 
-void nwk_dataConfirm(zb_buf_t *buf, u8 handle, u8 status)
+void nwk_dataConfirm(zb_buf_t *buf, uint8_t handle, uint8_t status)
 {
 	nlde_data_cnf_t c __attribute__((aligned(4)));
 
@@ -66,10 +66,10 @@ void nwk_dataConfirm(zb_buf_t *buf, u8 handle, u8 status)
 	c.nsduHandle = handle;
 	memcpy(buf->buf, &c, sizeof c);
 	/* On overflow the buffer is released by the task queue. */
-	tl_zbTaskPost(aps_nwk_data_confirm_cb, buf);
+	zb_TaskPost(aps_nwk_data_confirm_cb, buf);
 }
 
-void nwk_txDone(zb_buf_t *buf, u8 handle, u8 status, u16 nwkDst, u16 macDst, bool own)
+void nwk_txDone(zb_buf_t *buf, uint8_t handle, uint8_t status, uint16_t nwkDst, uint16_t macDst, bool own)
 {
 	(void)macDst;
 	if (own && handle < NWK_INTERNAL_NSDU_HANDLE) {
@@ -110,11 +110,11 @@ void nwk_txDone(zb_buf_t *buf, u8 handle, u8 status, u16 nwkDst, u16 macDst, boo
  * index and passes to the relay at index - 1, or to the destination at 0.
  * FALSE: the index is outside the list. */
 #if !ZB_ED_ROLE
-static bool txSourceRouteHop(nwk_frame_t *f, bool relayed, u16 *next)
+static bool txSourceRouteHop(nwk_frame_t *f, bool relayed, uint16_t *next)
 {
 	nwk_hdr_t *h = &f->hdr;
-	u8 cnt = h->srcRouteSubframe.relayCnt;
-	u8 idx = h->srcRouteSubframe.relayIdx;
+	uint8_t cnt = h->srcRouteSubframe.relayCnt;
+	uint8_t idx = h->srcRouteSubframe.relayIdx;
 
 	if (nwk_childGet(h->dstAddr)) {
 		*next = h->dstAddr;
@@ -145,10 +145,10 @@ static bool txSourceRouteHop(nwk_frame_t *f, bool relayed, u16 *next)
 /* ---- no route (nwk-frames.md 7, nwk-routing.md 3) ---------------------- */
 
 #if ZB_ROUTER_ROLE
-static void txNoRoute(nwk_frame_t *f, u16 macSrc)
+static void txNoRoute(nwk_frame_t *f, uint16_t macSrc)
 {
 	bool own = txOwn(f->handle);
-	u16 dst = f->hdr.dstAddr;
+	uint16_t dst = f->hdr.dstAddr;
 
 	/* A group frame in transit without a route is discarded (R22 3.6.6.4);
 	 * one of an end device child is discovered for, like its unicasts. */
@@ -179,17 +179,17 @@ fail:
 
 /* ---- unicast ----------------------------------------------------------- */
 
-void nwk_unicastSend(nwk_frame_t *f, bool relayed, u16 macSrc)
+void nwk_unicastSend(nwk_frame_t *f, bool relayed, uint16_t macSrc)
 {
-	u16 dst = f->hdr.dstAddr;
-	u16 next = ZBI_ADDR_NONE;
+	uint16_t dst = f->hdr.dstAddr;
+	uint16_t next = ZBI_ADDR_NONE;
 
 	if (relayed) {
 		f->handle = NWK_INTERNAL_DATA_RECEIVED_HANDLE;
 	}
 #if ZB_ED_ROLE
 	/* An end device sends every unicast to its parent. */
-	next = tl_zbNeighborParentShortAddrGet();
+	next = zb_NeighborParentShortAddrGet();
 	if (next == ZBI_ADDR_NONE) {
 		nwk_txDone(f->buf, f->handle, NWK_STATUS_ROUTE_ERROR, dst, ZBI_ADDR_NONE,
 			   txOwn(f->handle));
@@ -225,29 +225,29 @@ void nwk_unicastSend(nwk_frame_t *f, bool relayed, u16 macSrc)
 /* TRUE when a unicast to macDst waits in the MAC until it is polled: the
  * caller asked for that, or the destination is a sleepy child. An end device
  * has no children. */
-static bool txIndirect(const nwk_frame_t *f, u16 macDst)
+static bool txIndirect(const nwk_frame_t *f, uint16_t macDst)
 {
 #if ZB_ED_ROLE
 	(void)f;
 	(void)macDst;
 	return FALSE;
 #else
-	const tl_zb_normal_neighbor_entry_t *child = nwk_childGet(macDst);
+	const zb_normal_neighbor_entry_t *child = nwk_childGet(macDst);
 
 	return (f->flags & NWK_TXF_INDIRECT) || (child != NULL && !child->rxOnWhileIdle);
 #endif
 }
 
-void nwk_frameTransmit(nwk_frame_t *f, u16 macDst)
+void nwk_frameTransmit(nwk_frame_t *f, uint16_t macDst)
 {
 	nwk_hdr_t *h = &f->hdr;
 	zb_mscp_data_req_t req __attribute__((aligned(4)));
 #if !ZB_ED_ROLE
-	u8 relayCopy[2 * NWK_MAX_SOURCE_ROUTE];
+	uint8_t relayCopy[2 * NWK_MAX_SOURCE_ROUTE];
 #endif
 	bool secure = (f->flags & NWK_TXF_SECURE) != 0;
-	u8 total, base, *frame;
-	u16 frameLen;
+	uint8_t total, base, *frame;
+	uint16_t frameLen;
 
 	if (f->hdr.radius == 0 || f->hdr.srcRouteSubframe.relayCnt > NWK_MAX_SOURCE_ROUTE) {
 		txFail(f, macDst, NWK_STATUS_INVALID_PARAMETER);
@@ -260,7 +260,7 @@ void nwk_frameTransmit(nwk_frame_t *f, u16 macDst)
 	if (macDst == MAC_SHORT_ADDR_BROADCAST &&
 	    (ZB_NWK_IS_ADDRESS_BROADCAST(f->hdr.dstAddr) || f->hdr.frameControl.multicastFlg) &&
 	    !edBrcSkipParent && g_zbNwkCtx.joined) {
-		u16 parent = tl_zbNeighborParentShortAddrGet();
+		uint16_t parent = zb_NeighborParentShortAddrGet();
 
 		if (parent != ZBI_ADDR_NONE) {
 			macDst = parent;
@@ -270,8 +270,8 @@ void nwk_frameTransmit(nwk_frame_t *f, u16 macDst)
 
 	h->frameControl.security = secure ? 1 : 0;
 	total = getNwkHdrSize(h); /* includes the auxiliary header */
-	base = secure ? (u8)(total - SS_NWK_AUX_LEN) : total;
-	frameLen = (u16)(total + f->len + (secure ? SS_MIC_LEN : 0));
+	base = secure ? (uint8_t)(total - SS_NWK_AUX_LEN) : total;
+	frameLen = (uint16_t)(total + f->len + (secure ? SS_MIC_LEN : 0));
 	if (frameLen > NWK_MAX_FRAME) {
 		txFail(f, macDst, NWK_STATUS_DECRYPT_ERROR);
 		return;
@@ -303,7 +303,7 @@ void nwk_frameTransmit(nwk_frame_t *f, u16 macDst)
 	req.srcAddr.addr.shortAddr = NIB_NETWORK_ADDRESS();
 	req.dstAddr.addrMode = ZB_ADDR_16BIT_DEV_OR_BROADCAST;
 	req.dstAddr.addr.shortAddr = macDst;
-	req.msduLength = (u8)frameLen;
+	req.msduLength = (uint8_t)frameLen;
 	req.msduHandle = f->handle;
 	req.msdu = frame;
 	if (macDst != MAC_SHORT_ADDR_BROADCAST) {
@@ -314,19 +314,19 @@ void nwk_frameTransmit(nwk_frame_t *f, u16 macDst)
 	}
 	/* Everything needed is copied out; f is not used after this. */
 	memcpy(f->buf->buf, &req, sizeof req);
-	tl_zbMacMcpsDataRequest(f->buf);
+	zb_MacMcpsDataRequest(f->buf);
 }
 
-void nwk_interPanDataReq(zb_buf_t *buf, u16 dstPanId)
+void nwk_interPanDataReq(zb_buf_t *buf, uint16_t dstPanId)
 {
 	nlde_data_req_t req __attribute__((aligned(4)));
 	zb_mscp_data_req_t mreq;
-	u8 *frame;
-	u16 frameLen;
+	uint8_t *frame;
+	uint16_t frameLen;
 
 	nwk_load(&req, buf->buf, sizeof req);
-	frameLen = (u16)(2 + req.nsduLen);
-	if (req.nsdu == NULL || (u8 *)req.nsdu < buf->buf + 2 ||
+	frameLen = (uint16_t)(2 + req.nsduLen);
+	if (req.nsdu == NULL || (uint8_t *)req.nsdu < buf->buf + 2 ||
 	    !txRoomOk(buf, req.nsdu - 2, frameLen)) {
 		nwk_dataConfirm(buf, req.ndsuHandle, NWK_STATUS_INVALID_PARAMETER);
 		return;
@@ -346,16 +346,16 @@ void nwk_interPanDataReq(zb_buf_t *buf, u16 dstPanId)
 		mreq.dstAddr.addrMode = ZB_ADDR_16BIT_DEV_OR_BROADCAST;
 		mreq.dstAddr.addr.shortAddr = MAC_SHORT_ADDR_BROADCAST;
 	}
-	mreq.msduLength = (u8)frameLen;
+	mreq.msduLength = (uint8_t)frameLen;
 	mreq.msduHandle = req.ndsuHandle;
 	mreq.msdu = frame;
 	memcpy(buf->buf, &mreq, sizeof mreq);
-	tl_zbMacMcpsDataRequest(buf);
+	zb_MacMcpsDataRequest(buf);
 }
 
 /* ---- NLDE-DATA.request (nwk-frames.md 4.1) ----------------------------- */
 
-void tl_zbNwkNldeDataRequestHandler(void *arg)
+void zb_NwkNldeDataRequestHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	nlde_data_req_t req __attribute__((aligned(4)));
@@ -439,15 +439,15 @@ void tl_zbNwkNldeDataRequestHandler(void *arg)
 
 /* ---- MCPS-DATA.confirm (nwk-frames.md 5.3) ----------------------------- */
 
-void tl_zbMacMcpsDataConfirmHandler(void *arg)
+void zb_MacMcpsDataConfirmHandler(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
 	zb_mscp_data_conf_t c __attribute__((aligned(4)));
-	u16 fc, dst, macDst;
-	u8 status, handle;
+	uint16_t fc, dst, macDst;
+	uint8_t status, handle;
 	bool own, pending;
 #if ZB_ROUTER_ROLE
-	u16 src;
+	uint16_t src;
 	bool srcRoute;
 #endif
 
@@ -489,7 +489,7 @@ void tl_zbMacMcpsDataConfirmHandler(void *arg)
 		nwk_pollNow();
 	}
 	if (status == MAC_STA_NO_ACK && g_zbMacPib.rxOnWhenIdle &&
-	    macDst == tl_zbNeighborParentShortAddrGet()) {
+	    macDst == zb_NeighborParentShortAddrGet()) {
 		nwk_parentLinkFailed();
 	}
 	if (own && handle < NWK_INTERNAL_NSDU_HANDLE && !g_zbMacPib.rxOnWhenIdle) {
@@ -505,7 +505,7 @@ void tl_zbMacMcpsDataConfirmHandler(void *arg)
 
 /* ---- settings ---------------------------------------------------------- */
 
-void tl_edBrcDataSkipParentSet(bool skip)
+void zb_edBrcDataSkipParentSet(bool skip)
 {
 	edBrcSkipParent = skip;
 }

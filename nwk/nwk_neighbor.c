@@ -7,58 +7,58 @@
 
 /* Neighbour entries that may be used: the run-time size, bounded by the
  * storage that exists. */
-static u8 nbCap(void)
+static uint8_t nbCap(void)
 {
-	u8 n = TL_ZB_NEIGHBOR_TABLE_SIZE;
+	uint8_t n = ZB_NEIGHBOR_TABLE_SIZE;
 
-	if (n > TL_ZB_NEIGHBOR_TABLE_NUM) {
-		n = TL_ZB_NEIGHBOR_TABLE_NUM;
+	if (n > ZB_NEIGHBOR_TABLE_NUM) {
+		n = ZB_NEIGHBOR_TABLE_NUM;
 	}
 	return n;
 }
 
 /* Address map index that may be used by a neighbour. */
-static bool nbAddrIdxOk(u16 idx)
+static bool nbAddrIdxOk(uint16_t idx)
 {
-	return idx < TL_ZB_NWK_ADDR_MAP_SIZE && idx < TL_ZB_NWK_ADDR_MAP_NUM &&
+	return idx < ZB_NWK_ADDR_MAP_SIZE && idx < ZB_NWK_ADDR_MAP_NUM &&
 	       g_nwkAddrMap.addrMap[idx].used;
 }
 
 /* Relationships that are kept whatever their link quality (nwk-join.md 2). */
-static bool nbKeepRel(u8 rel)
+static bool nbKeepRel(uint8_t rel)
 {
 	return rel == NEIGHBOR_IS_PARENT || rel == NEIGHBOR_IS_CHILD ||
 	       rel == NEIGHBOR_IS_UNAUTH_CHILD;
 }
 
 /* Child of either kind, authenticated or not. */
-static bool nbChildRel(u8 rel)
+static bool nbChildRel(uint8_t rel)
 {
 	return rel == NEIGHBOR_IS_CHILD || rel == NEIGHBOR_IS_UNAUTH_CHILD;
 }
 
 /* End device child, authenticated or not: counted by childrenNum. */
-static bool nbEDChild(const tl_zb_normal_neighbor_entry_t *e)
+static bool nbEDChild(const zb_normal_neighbor_entry_t *e)
 {
 	return nbChildRel(e->relationship) && e->deviceType == NWK_DEVICE_TYPE_ED;
 }
 
 /* Records the parent and the authenticated end device children in NV. */
-static bool nbStoredInNv(const tl_zb_normal_neighbor_entry_t *e)
+static bool nbStoredInNv(const zb_normal_neighbor_entry_t *e)
 {
 	return e->relationship == NEIGHBOR_IS_PARENT ||
 	       (e->relationship == NEIGHBOR_IS_CHILD && e->deviceType == NWK_DEVICE_TYPE_ED);
 }
 
 /* A pointer to a neighbour entry of the storage that is in use. */
-static bool nbInUse(const tl_zb_normal_neighbor_entry_t *e)
+static bool nbInUse(const zb_normal_neighbor_entry_t *e)
 {
 	return e && e >= &g_zb_neighborTbl.neighborTbl[0] &&
-	       e < &g_zb_neighborTbl.neighborTbl[TL_ZB_NEIGHBOR_TABLE_NUM] && e->used;
+	       e < &g_zb_neighborTbl.neighborTbl[ZB_NEIGHBOR_TABLE_NUM] && e->used;
 }
 
 /* Stale by the link status ageing (nwk-routing.md 1.4). */
-static bool nbStale(const tl_zb_normal_neighbor_entry_t *e)
+static bool nbStale(const zb_normal_neighbor_entry_t *e)
 {
 #if ZB_ROUTER_ROLE
 	return e->age >= g_zbNIB.routerAgeLimit;
@@ -71,9 +71,9 @@ static bool nbStale(const tl_zb_normal_neighbor_entry_t *e)
 /* Recomputes normalNeighborNum and childrenNum from the active list. */
 static void nbRecount(void)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 used = 0;
-	u8 children = 0;
+	zb_normal_neighbor_entry_t *e;
+	uint8_t used = 0;
+	uint8_t children = 0;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		used++;
@@ -86,9 +86,9 @@ static void nbRecount(void)
 }
 
 /* A place of the table that is not in use; NULL when there is none. */
-static tl_zb_normal_neighbor_entry_t *nbTake(void)
+static zb_normal_neighbor_entry_t *nbTake(void)
 {
-	u8 i, n = nbCap();
+	uint8_t i, n = nbCap();
 
 	for (i = 0; i < n; i++) {
 		if (!g_zb_neighborTbl.neighborTbl[i].used) {
@@ -99,9 +99,9 @@ static tl_zb_normal_neighbor_entry_t *nbTake(void)
 }
 
 /* Unlinks a used entry from the active list, clears it and frees it. */
-static void nbRelease(tl_zb_normal_neighbor_entry_t *e)
+static void nbRelease(zb_normal_neighbor_entry_t *e)
 {
-	tl_zb_normal_neighbor_entry_t **pp = &g_zb_neighborTbl.activeHead;
+	zb_normal_neighbor_entry_t **pp = &g_zb_neighborTbl.activeHead;
 
 	while (*pp && *pp != e) {
 		pp = &(*pp)->activeNext;
@@ -113,9 +113,9 @@ static void nbRelease(tl_zb_normal_neighbor_entry_t *e)
 }
 
 /* The used entry that refers to address map index idx, or NULL. */
-static tl_zb_normal_neighbor_entry_t *nbFindAddrIdx(u16 idx)
+static zb_normal_neighbor_entry_t *nbFindAddrIdx(uint16_t idx)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		if (e->addrmapIdx == idx) {
@@ -126,9 +126,9 @@ static tl_zb_normal_neighbor_entry_t *nbFindAddrIdx(u16 idx)
 }
 
 /* The used entry with this extended address, or NULL. */
-static tl_zb_normal_neighbor_entry_t *nbFindExt(const u8 *ext)
+static zb_normal_neighbor_entry_t *nbFindExt(const uint8_t *ext)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 	addrExt_t a;
 
 	if (ZB_IS_64BIT_ADDR_ZERO(ext)) {
@@ -144,9 +144,9 @@ static tl_zb_normal_neighbor_entry_t *nbFindExt(const u8 *ext)
 }
 
 /* The first used entry with this short address, or NULL. */
-static tl_zb_normal_neighbor_entry_t *nbFindShort(u16 shortAddr)
+static zb_normal_neighbor_entry_t *nbFindShort(uint16_t shortAddr)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	if (ZB_NWK_IS_ADDRESS_BROADCAST(shortAddr)) {
 		return NULL;
@@ -163,12 +163,12 @@ static tl_zb_normal_neighbor_entry_t *nbFindShort(u16 shortAddr)
  * 2.3): stale or unheard first, then one with unknown outgoing cost, then
  * (only when allowKnownCost) one with known cost; among equals the lowest
  * LQI. Parents, children and routing neighbours are never candidates. */
-static tl_zb_normal_neighbor_entry_t *nbVictim(bool allowKnownCost)
+static zb_normal_neighbor_entry_t *nbVictim(bool allowKnownCost)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	tl_zb_normal_neighbor_entry_t *best = NULL;
-	u8 rank = 0;
-	u8 bestRank = 0;
+	zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *best = NULL;
+	uint8_t rank = 0;
+	uint8_t bestRank = 0;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		if (nbKeepRel(e->relationship)) {
@@ -203,21 +203,21 @@ bool nwk_neighborEvictable(void)
 
 /* ---- neighbour table ---------------------------------------------------- */
 
-void tl_zbNeighborTableInit(void)
+void zb_NeighborTableInit(void)
 {
 	memset(g_zb_neighborTbl.neighborTbl, 0, sizeof(g_zb_neighborTbl.neighborTbl));
 	g_zb_neighborTbl.activeHead = NULL;
 	g_zb_neighborTbl.normalNeighborNum = 0;
 	g_zb_neighborTbl.childrenNum = 0;
-	tl_zbAdditionNeighborReset();
+	zb_AdditionNeighborReset();
 }
 
-tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableUpdate(tl_zb_normal_neighbor_entry_t *entry,
-							u8 delete)
+zb_normal_neighbor_entry_t *zb_NeighborTableUpdate(zb_normal_neighbor_entry_t *entry,
+							uint8_t delete)
 {
-	tl_zb_normal_neighbor_entry_t *dst;
-	tl_zb_normal_neighbor_entry_t *victim;
-	tl_zb_normal_neighbor_entry_t rec;
+	zb_normal_neighbor_entry_t *dst;
+	zb_normal_neighbor_entry_t *victim;
+	zb_normal_neighbor_entry_t rec;
 
 	if (!entry || !nbAddrIdxOk(entry->addrmapIdx)) {
 		return NULL;
@@ -229,7 +229,7 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableUpdate(tl_zb_normal_neighbor_en
 	/* Overwrite the record of the same address map entry, else take one. */
 	dst = nbFindAddrIdx(entry->addrmapIdx);
 	if (nbEDChild(entry) && !(dst && nbEDChild(dst)) &&
-	    g_zb_neighborTbl.childrenNum >= TL_ZB_CHILD_TABLE_SIZE) {
+	    g_zb_neighborTbl.childrenNum >= ZB_CHILD_TABLE_SIZE) {
 		return NULL;
 	}
 	if (!dst) {
@@ -242,7 +242,7 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableUpdate(tl_zb_normal_neighbor_en
 			if (nbStale(victim)) {
 				ZBI_DIAG(neighborStale);
 			}
-			tl_zbNeighborTableDelete(victim);
+			zb_NeighborTableDelete(victim);
 			dst = nbTake();
 			if (!dst) {
 				return NULL;
@@ -261,27 +261,27 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableUpdate(tl_zb_normal_neighbor_en
 	return dst;
 }
 
-void tl_zbNeighborTableDelete(tl_zb_normal_neighbor_entry_t *entry)
+void zb_NeighborTableDelete(zb_normal_neighbor_entry_t *entry)
 {
-	u16 idx;
+	uint16_t idx;
 
 	if (!nbInUse(entry)) {
 		return;
 	}
 	idx = entry->addrmapIdx;
 	nbRelease(entry);
-	/* A bound address stays for APS; tl_zbNwkAddrMapDelete ignores a bad index. */
+	/* A bound address stays for APS; zb_NwkAddrMapDelete ignores a bad index. */
 	if (!(nbAddrIdxOk(idx) && g_nwkAddrMap.addrMap[idx].bind)) {
-		tl_zbNwkAddrMapDelete(idx);
+		zb_NwkAddrMapDelete(idx);
 	}
 	ZBI_DIAG(neighborRemoved);
 	nbRecount();
 }
 
-tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableSearchFromExtAddr(u16 *shortAddr,
-								   addrExt_t extAddr, u16 *idx)
+zb_normal_neighbor_entry_t *zb_NeighborTableSearchFromExtAddr(uint16_t *shortAddr,
+								   addrExt_t extAddr, uint16_t *idx)
 {
-	tl_zb_normal_neighbor_entry_t *e = nbFindExt(extAddr);
+	zb_normal_neighbor_entry_t *e = nbFindExt(extAddr);
 
 	if (e) {
 		if (shortAddr) {
@@ -294,10 +294,10 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableSearchFromExtAddr(u16 *shortAdd
 	return e;
 }
 
-tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableSearchFromShortAddr(u16 shortAddr,
-								     addrExt_t extAddr, u16 *idx)
+zb_normal_neighbor_entry_t *zb_NeighborTableSearchFromShortAddr(uint16_t shortAddr,
+								     addrExt_t extAddr, uint16_t *idx)
 {
-	tl_zb_normal_neighbor_entry_t *e = nbFindShort(shortAddr);
+	zb_normal_neighbor_entry_t *e = nbFindShort(shortAddr);
 
 	if (e) {
 		nwk_nbExt(e, extAddr);
@@ -308,19 +308,19 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableSearchFromShortAddr(u16 shortAd
 	return e;
 }
 
-tl_zb_normal_neighbor_entry_t *nwk_neTblGetByShortAddr(u16 shortAddr)
+zb_normal_neighbor_entry_t *nwk_neTblGetByShortAddr(uint16_t shortAddr)
 {
 	return nbFindShort(shortAddr);
 }
 
-tl_zb_normal_neighbor_entry_t *nwk_neTblGetByExtAddr(addrExt_t extAddr)
+zb_normal_neighbor_entry_t *nwk_neTblGetByExtAddr(addrExt_t extAddr)
 {
 	return nbFindExt(extAddr);
 }
 
-tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableSearchForParent(void)
+zb_normal_neighbor_entry_t *zb_NeighborTableSearchForParent(void)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		if (e->relationship == NEIGHBOR_IS_PARENT) {
@@ -330,16 +330,16 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborTableSearchForParent(void)
 	return NULL;
 }
 
-u16 tl_zbNeighborParentShortAddrGet(void)
+uint16_t zb_NeighborParentShortAddrGet(void)
 {
-	tl_zb_normal_neighbor_entry_t *e = tl_zbNeighborTableSearchForParent();
+	zb_normal_neighbor_entry_t *e = zb_NeighborTableSearchForParent();
 
 	return e ? nwk_nbShort(e) : ZB_UNKNOWN_SHORT_ADDR;
 }
 
-tl_zb_normal_neighbor_entry_t *tl_zbNeighborEntryGetFromIdx(u8 idx)
+zb_normal_neighbor_entry_t *zb_NeighborEntryGetFromIdx(uint8_t idx)
 {
-	tl_zb_normal_neighbor_entry_t *e = nwk_nbNext(NULL);
+	zb_normal_neighbor_entry_t *e = nwk_nbNext(NULL);
 
 	if (idx >= g_zb_neighborTbl.normalNeighborNum) {
 		return NULL;
@@ -351,21 +351,21 @@ tl_zb_normal_neighbor_entry_t *tl_zbNeighborEntryGetFromIdx(u8 idx)
 	return e;
 }
 
-u8 tl_nwkNeighborDeleteByAddrmapIdx(u16 idx)
+uint8_t zb_nwkNeighborDeleteByAddrmapIdx(uint16_t idx)
 {
-	tl_zb_normal_neighbor_entry_t *e = nbFindAddrIdx(idx);
+	zb_normal_neighbor_entry_t *e = nbFindAddrIdx(idx);
 
 	if (!e) {
 		return 0;
 	}
-	tl_zbNeighborTableDelete(e);
+	zb_NeighborTableDelete(e);
 	return 1;
 }
 
-u8 tl_neighborFrameCntReset(void)
+uint8_t zb_neighborFrameCntReset(void)
 {
 #ifdef ZB_SECURITY
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		e->incomingFrameCnt = 0;
@@ -374,15 +374,15 @@ u8 tl_neighborFrameCntReset(void)
 	return 0;
 }
 
-u8 tl_zbNeighborTableNumGet(void)
+uint8_t zb_NeighborTableNumGet(void)
 {
 	return g_zb_neighborTbl.normalNeighborNum;
 }
 
-u8 tl_zbNeighborTableRouterValidNumGet(void)
+uint8_t zb_NeighborTableRouterValidNumGet(void)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 n = 0;
+	zb_normal_neighbor_entry_t *e;
+	uint8_t n = 0;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		if (e->deviceType != NWK_DEVICE_TYPE_ED && e->lqi != 0) {
@@ -392,17 +392,17 @@ u8 tl_zbNeighborTableRouterValidNumGet(void)
 	return n;
 }
 
-u8 tl_zbNeighborTableChildEDNumGet(void)
+uint8_t zb_NeighborTableChildEDNumGet(void)
 {
 	return g_zb_neighborTbl.childrenNum;
 }
 
-void tl_allChildNodesRemove(void)
+void zb_allChildNodesRemove(void)
 {
-	tl_zb_normal_neighbor_entry_t *e = nwk_nbNext(NULL);
+	zb_normal_neighbor_entry_t *e = nwk_nbNext(NULL);
 
 	while (e) {
-		tl_zb_normal_neighbor_entry_t *next = nwk_nbNext(e);
+		zb_normal_neighbor_entry_t *next = nwk_nbNext(e);
 
 		if (nbEDChild(e)) {
 			nwk_neighborPurge(e);
@@ -411,11 +411,11 @@ void tl_allChildNodesRemove(void)
 	}
 }
 
-void tl_childNodesListGet(u8 startIdx, nwk_childTableInfo_t *t)
+void zb_childNodesListGet(uint8_t startIdx, nwk_childTableInfo_t *t)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 seen = 0;
-	u8 count = 0;
+	zb_normal_neighbor_entry_t *e;
+	uint8_t seen = 0;
+	uint8_t count = 0;
 
 	if (!t) {
 		return;
@@ -438,14 +438,14 @@ void tl_childNodesListGet(u8 startIdx, nwk_childTableInfo_t *t)
 	t->info.childNodesNum = count;
 }
 
-tl_zb_normal_neighbor_entry_t *nwk_parentGet(void)
+zb_normal_neighbor_entry_t *nwk_parentGet(void)
 {
-	return tl_zbNeighborTableSearchForParent();
+	return zb_NeighborTableSearchForParent();
 }
 
-tl_zb_normal_neighbor_entry_t *nwk_childGet(u16 shortAddr)
+zb_normal_neighbor_entry_t *nwk_childGet(uint16_t shortAddr)
 {
-	tl_zb_normal_neighbor_entry_t *e;
+	zb_normal_neighbor_entry_t *e;
 
 	for (e = nwk_nbNext(NULL); e; e = nwk_nbNext(e)) {
 		if (nbChildRel(e->relationship) && nwk_nbShort(e) == shortAddr) {
@@ -455,7 +455,7 @@ tl_zb_normal_neighbor_entry_t *nwk_childGet(u16 shortAddr)
 	return NULL;
 }
 
-u8 nwk_lqiCost(u8 lqi)
+uint8_t nwk_lqiCost(uint8_t lqi)
 {
 	if (g_zbNIB.reportConstantCost) {
 		return 7;
@@ -463,12 +463,12 @@ u8 nwk_lqiCost(u8 lqi)
 	return rf_lqi2cost(lqi);
 }
 
-u8 nwk_linkCost(const tl_zb_normal_neighbor_entry_t *e)
+uint8_t nwk_linkCost(const zb_normal_neighbor_entry_t *e)
 {
 	return nwk_lqiCost(e->lqi);
 }
 
-void nwk_neighborLqi(tl_zb_normal_neighbor_entry_t *e, u8 lqi)
+void nwk_neighborLqi(zb_normal_neighbor_entry_t *e, uint8_t lqi)
 {
 	/* Zero means not heard, so a measured zero is not stored. */
 	if (!nbInUse(e) || lqi == 0) {
@@ -477,11 +477,11 @@ void nwk_neighborLqi(tl_zb_normal_neighbor_entry_t *e, u8 lqi)
 	if (e->lqi == 0) {
 		e->lqi = lqi;
 	} else {
-		e->lqi = (u8)((3u * e->lqi + lqi + 2u) / 4u);
+		e->lqi = (uint8_t)((3u * e->lqi + lqi + 2u) / 4u);
 	}
 }
 
-void nwk_neighborPurge(tl_zb_normal_neighbor_entry_t *e)
+void nwk_neighborPurge(zb_normal_neighbor_entry_t *e)
 {
 	zb_addrForNeighbor_t rec;
 
@@ -490,7 +490,7 @@ void nwk_neighborPurge(tl_zb_normal_neighbor_entry_t *e)
 	}
 	if (nbStoredInNv(e)) {
 		/* Only these three are read by the deletion. */
-		tl_zbExtAddrByIdx(e->addrmapIdx, rec.extAddr);
+		zb_ExtAddrByIdx(e->addrmapIdx, rec.extAddr);
 		rec.deviceType = e->deviceType;
 		rec.relationship = e->relationship;
 		nwk_nodeAddrInfoDelete(&rec);
@@ -498,10 +498,10 @@ void nwk_neighborPurge(tl_zb_normal_neighbor_entry_t *e)
 #if ZB_ROUTER_ROLE
 	nwk_routeNeighborStale(nwk_nbShort(e));
 #endif
-	tl_zbNeighborTableDelete(e);
+	zb_NeighborTableDelete(e);
 }
 
-void nwk_neighborAuthenticated(tl_zb_normal_neighbor_entry_t *entry)
+void nwk_neighborAuthenticated(zb_normal_neighbor_entry_t *entry)
 {
 	if (!nbInUse(entry)) {
 		return;
@@ -520,20 +520,20 @@ void nwk_neighborAuthenticated(tl_zb_normal_neighbor_entry_t *entry)
 	nbRecount();
 }
 
-void nwk_childDrop(const u8 *extAddr)
+void nwk_childDrop(const uint8_t *extAddr)
 {
-	tl_zb_normal_neighbor_entry_t *e = nbFindExt(extAddr);
+	zb_normal_neighbor_entry_t *e = nbFindExt(extAddr);
 
 	if (e && e->relationship == NEIGHBOR_IS_UNAUTH_CHILD) {
 		nwk_neighborPurge(e);
 	}
 }
 
-void nwk_deviceForget(const u8 *extAddr)
+void nwk_deviceForget(const uint8_t *extAddr)
 {
-	tl_zb_normal_neighbor_entry_t *e = nbFindExt(extAddr);
+	zb_normal_neighbor_entry_t *e = nbFindExt(extAddr);
 	addrExt_t a;
-	u16 idx;
+	uint16_t idx;
 
 	if (e) {
 		nwk_neighborPurge(e);
@@ -544,26 +544,26 @@ void nwk_deviceForget(const u8 *extAddr)
 		return;
 	}
 	memcpy(a, extAddr, EXT_ADDR_LEN);
-	if (tl_idxByExtAddr(&idx, a) == 0 && nbAddrIdxOk(idx) && !g_nwkAddrMap.addrMap[idx].bind) {
-		tl_zbNwkAddrMapDelete(idx);
+	if (zb_idxByExtAddr(&idx, a) == 0 && nbAddrIdxOk(idx) && !g_nwkAddrMap.addrMap[idx].bind) {
+		zb_NwkAddrMapDelete(idx);
 	}
 }
 
 /* ---- discovery table ---------------------------------------------------- */
 
-void tl_zbAdditionNeighborReset(void)
+void zb_AdditionNeighborReset(void)
 {
 	memset(g_zb_neighborTbl.additionNeighborTbl, 0,
 	       sizeof(g_zb_neighborTbl.additionNeighborTbl));
 	g_zb_neighborTbl.additionNeighborNum = 0;
 }
 
-u8 tl_zbAdditionNeighborTableNumGet(void)
+uint8_t zb_AdditionNeighborTableNumGet(void)
 {
 	return g_zb_neighborTbl.additionNeighborNum;
 }
 
-tl_zb_addition_neighbor_entry_t *tl_zbAdditionNeighborEntryGetFromIdx(u8 idx)
+zb_addition_neighbor_entry_t *zb_AdditionNeighborEntryGetFromIdx(uint8_t idx)
 {
 	if (idx >= g_zb_neighborTbl.additionNeighborNum) {
 		return NULL;
@@ -573,8 +573,8 @@ tl_zb_addition_neighbor_entry_t *tl_zbAdditionNeighborEntryGetFromIdx(u8 idx)
 
 /* The same address of the same network: by extended address for an extended
  * address mode, otherwise by short address. */
-static bool adSameAddr(const tl_zb_addition_neighbor_entry_t *a,
-		       const tl_zb_addition_neighbor_entry_t *b)
+static bool adSameAddr(const zb_addition_neighbor_entry_t *a,
+		       const zb_addition_neighbor_entry_t *b)
 {
 	if (b->addrMode == ADDR_MODE_EXT) {
 		return ZB_64BIT_ADDR_CMP(a->extAddr, b->extAddr);
@@ -582,12 +582,12 @@ static bool adSameAddr(const tl_zb_addition_neighbor_entry_t *a,
 	return a->shortAddr == b->shortAddr;
 }
 
-u8 tl_zbAdditionNeighborTableUpdate(tl_zb_addition_neighbor_entry_t *entry)
+uint8_t zb_AdditionNeighborTableUpdate(zb_addition_neighbor_entry_t *entry)
 {
-	tl_zb_addition_neighbor_entry_t *tbl = g_zb_neighborTbl.additionNeighborTbl;
-	u8 n = g_zb_neighborTbl.additionNeighborNum;
-	u8 i;
-	u8 worst = 0xFF;
+	zb_addition_neighbor_entry_t *tbl = g_zb_neighborTbl.additionNeighborTbl;
+	uint8_t n = g_zb_neighborTbl.additionNeighborNum;
+	uint8_t i;
+	uint8_t worst = 0xFF;
 
 	if (!entry) {
 		return NWK_STATUS_INVALID_PARAMETER;
@@ -599,7 +599,7 @@ u8 tl_zbAdditionNeighborTableUpdate(tl_zb_addition_neighbor_entry_t *entry)
 			return NWK_STATUS_SUCCESS;
 		}
 	}
-	if (n < TL_ZB_ADDITION_NEIGHBOR_TABLE_SIZE) {
+	if (n < ZB_ADDITION_NEIGHBOR_TABLE_SIZE) {
 		tbl[n] = *entry;
 		g_zb_neighborTbl.additionNeighborNum = n + 1;
 		return NWK_STATUS_SUCCESS;

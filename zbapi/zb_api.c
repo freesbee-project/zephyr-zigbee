@@ -24,7 +24,7 @@ static void leaveCnfTask(void *arg)
 	nlme_leave_cnf_t cnf;
 
 	memset(&cnf, 0, sizeof cnf);
-	cnf.status = (u8)(unsigned long)arg;
+	cnf.status = (uint8_t)(unsigned long)arg;
 	if (zdoAppIndCbLst != NULL && zdoAppIndCbLst->zdpLeaveCnfCb != NULL) {
 		zdoAppIndCbLst->zdpLeaveCnfCb(&cnf);
 	}
@@ -41,22 +41,22 @@ void zb_factoryReset(void)
 		req.removeChildren = FALSE;
 		req.rejoin = FALSE;
 		if (zbi_nwkRequest(NWK_NLME_LEAVE_REQ, &req, sizeof req) != ZDO_SUCCESS) {
-			(void)tl_zbTaskPost(leaveCnfTask,
+			(void)zb_TaskPost(leaveCnfTask,
 					    (void *)(unsigned long)NWK_STATUS_INVALID_REQUEST);
 		}
 		return;
 	}
 	(void)nv_resetToFactoryNew();
-	(void)tl_zbTaskPost(leaveCnfTask, (void *)(unsigned long)ZBAPI_NO_STATUS);
+	(void)zb_TaskPost(leaveCnfTask, (void *)(unsigned long)ZBAPI_NO_STATUS);
 }
 
 void zb_resetDevice2FN(void)
 {
 #if ZB_COORDINATOR_ROLE
-	tl_bdbReset2FN();
+	zb_bdbReset2FN();
 #else
 	if (!zb_isDeviceJoinedNwk()) {
-		tl_bdbReset2FN();
+		zb_bdbReset2FN();
 	} else {
 		zb_factoryReset();
 	}
@@ -104,12 +104,12 @@ void zb_apsExtPanidSet(extPANId_t panId)
 	ZB_EXTPANID_COPY(aps_ib.aps_use_ext_panid, panId);
 }
 
-aps_status_t zb_apsChannelMaskSet(u32 mask)
+aps_status_t zb_apsChannelMaskSet(uint32_t mask)
 {
 	return apsSetChnMsk(mask);
 }
 
-u32 zb_apsChannelMaskGet(void)
+uint32_t zb_apsChannelMaskGet(void)
 {
 	return aps_ib.aps_channel_mask;
 }
@@ -130,32 +130,32 @@ void zb_getLocalExtAddr(addrExt_t extAddr)
 	memcpy(extAddr, NIB_IEEE_ADDRESS(), EXT_ADDR_LEN);
 }
 
-u16 zb_getLocalShortAddr(void)
+uint16_t zb_getLocalShortAddr(void)
 {
 	return g_zbMacPib.shortAddress;
 }
 
-u16 zb_getParentShortAddr(void)
+uint16_t zb_getParentShortAddr(void)
 {
-	return tl_zbNeighborParentShortAddrGet();
+	return zb_NeighborParentShortAddrGet();
 }
 
-u8 zb_getNwkAddrByExtAddr(addrExt_t extAddr, u16 *nwkAddr)
+uint8_t zb_getNwkAddrByExtAddr(addrExt_t extAddr, uint16_t *nwkAddr)
 {
-	u16 idx;
+	uint16_t idx;
 
 	/* The address map reports 0 for found, 0xFF for not found. */
-	return (tl_zbShortAddrByExtAddr(nwkAddr, extAddr, &idx) == 0) ? 0x00 : 0xFF;
+	return (zb_ShortAddrByExtAddr(nwkAddr, extAddr, &idx) == 0) ? 0x00 : 0xFF;
 }
 
-u8 zb_getExtAddrByNwkAddr(u16 nwkAddr, addrExt_t extAddr)
+uint8_t zb_getExtAddrByNwkAddr(uint16_t nwkAddr, addrExt_t extAddr)
 {
-	u16 idx;
+	uint16_t idx;
 
-	return (tl_zbExtAddrByShortAddr(nwkAddr, extAddr, &idx) == 0) ? 0x00 : 0xFF;
+	return (zb_ExtAddrByShortAddr(nwkAddr, extAddr, &idx) == 0) ? 0x00 : 0xFF;
 }
 
-void zb_nlmeSetLinkStsPeriod(u8 periodInSec)
+void zb_nlmeSetLinkStsPeriod(uint8_t periodInSec)
 {
 #if ZB_ROUTER_ROLE
 	g_zbNIB.linkStatusPeriod = periodInSec;
@@ -167,7 +167,7 @@ void zb_nlmeSetLinkStsPeriod(u8 periodInSec)
 /* Poll rate of an end device. Polling is started and stopped by ZDO, which
  * also keeps the attribute; zb_af_set_syn_rate has no status, so the checks
  * that give a status are made here. */
-u8 zb_setPollRate(u32 newRate)
+uint8_t zb_setPollRate(uint32_t newRate)
 {
 #if ZB_ED_ROLE
 	if (!g_zbNwkCtx.joined) {
@@ -184,7 +184,7 @@ u8 zb_setPollRate(u32 newRate)
 #endif
 }
 
-u32 zb_getPollRate(void)
+uint32_t zb_getPollRate(void)
 {
 #if ZB_ED_ROLE
 	/* The period that runs: the poll after a join does not use the
@@ -195,7 +195,7 @@ u32 zb_getPollRate(void)
 #endif
 }
 
-u8 zb_endDeviceSyncReq(void)
+uint8_t zb_endDeviceSyncReq(void)
 {
 #if ZB_ED_ROLE
 	nlme_sync_req_t req;
@@ -213,7 +213,7 @@ u8 zb_endDeviceSyncReq(void)
 
 /* ---- network functions (zbapi.md 4) ------------------------------------- */
 
-u8 zb_nwkFormation(u32 scanChannels, u8 scanDuration)
+uint8_t zb_nwkFormation(uint32_t scanChannels, uint8_t scanDuration)
 {
 #if ZB_ROUTER_ROLE
 	return zdo_nwkFormationStart(scanChannels, scanDuration);
@@ -224,7 +224,7 @@ u8 zb_nwkFormation(u32 scanChannels, u8 scanDuration)
 #endif
 }
 
-u8 zb_routerStart(void)
+uint8_t zb_routerStart(void)
 {
 #if ZB_ROUTER_ROLE
 	return zdo_nwkRouterStart();
@@ -233,7 +233,7 @@ u8 zb_routerStart(void)
 #endif
 }
 
-u8 zb_nwkDiscovery(u32 scanChannels, u8 scanDuration, nwkDiscoveryUserCb_t cb)
+uint8_t zb_nwkDiscovery(uint32_t scanChannels, uint8_t scanDuration, nwkDiscoveryUserCb_t cb)
 {
 #if ZB_COORDINATOR_ROLE
 	(void)scanChannels;
@@ -257,7 +257,7 @@ void zb_nwkDiscoveryStop(void)
 #endif
 }
 
-u8 zb_assocJoinReq(void)
+uint8_t zb_assocJoinReq(void)
 {
 #if ZB_COORDINATOR_ROLE
 	return RET_ILLEGAL_REQUEST;
@@ -266,7 +266,7 @@ u8 zb_assocJoinReq(void)
 #endif
 }
 
-u8 zb_rejoinReq(u32 scanChannels, u8 scanDuration)
+uint8_t zb_rejoinReq(uint32_t scanChannels, uint8_t scanDuration)
 {
 #if ZB_COORDINATOR_ROLE
 	(void)scanChannels;
@@ -277,7 +277,7 @@ u8 zb_rejoinReq(u32 scanChannels, u8 scanDuration)
 #endif
 }
 
-u8 zb_rejoinReqWithBackOff(u32 scanChannels, u8 scanDuration)
+uint8_t zb_rejoinReqWithBackOff(uint32_t scanChannels, uint8_t scanDuration)
 {
 #if ZB_COORDINATOR_ROLE
 	(void)scanChannels;
@@ -288,7 +288,7 @@ u8 zb_rejoinReqWithBackOff(u32 scanChannels, u8 scanDuration)
 #endif
 }
 
-u8 zb_directJoinReq(u32 scanChannels, u8 scanDuration)
+uint8_t zb_directJoinReq(uint32_t scanChannels, uint8_t scanDuration)
 {
 #if ZB_COORDINATOR_ROLE
 	(void)scanChannels;
@@ -299,7 +299,7 @@ u8 zb_directJoinReq(u32 scanChannels, u8 scanDuration)
 #endif
 }
 
-u8 zb_nwkDirectJoinAccept(nlme_directJoin_req_t *pReq)
+uint8_t zb_nwkDirectJoinAccept(nlme_directJoin_req_t *pReq)
 {
 #if ZB_ROUTER_ROLE
 	return zdo_nwkDirectJoinAccept(pReq);
@@ -311,7 +311,7 @@ u8 zb_nwkDirectJoinAccept(nlme_directJoin_req_t *pReq)
 
 /* Secured or unsecured rejoin. A secured rejoin leaves the device
  * authenticated only when a security level is in force. */
-void zb_rejoinSecModeSet(u8 mode)
+void zb_rejoinSecModeSet(uint8_t mode)
 {
 	if (mode == REJOIN_SECURITY) {
 		aps_ib.aps_use_insecure_join = 0;
@@ -322,7 +322,7 @@ void zb_rejoinSecModeSet(u8 mode)
 	}
 }
 
-u8 zb_nlmePermitJoiningRequest(u8 permitDuration)
+uint8_t zb_nlmePermitJoiningRequest(uint8_t permitDuration)
 {
 #if ZB_ROUTER_ROLE
 	nlme_permitJoining_req_t req;
@@ -336,7 +336,7 @@ u8 zb_nlmePermitJoiningRequest(u8 permitDuration)
 #endif
 }
 
-u8 zb_routeDiscReq(nlme_routeDisc_req_t *pRouteDiscReq)
+uint8_t zb_routeDiscReq(nlme_routeDisc_req_t *pRouteDiscReq)
 {
 #if ZB_ROUTER_ROLE
 	return zbi_nwkRequest(NWK_NLME_ROUTE_DISCOVERY_REQ, pRouteDiscReq, sizeof *pRouteDiscReq);
@@ -346,7 +346,7 @@ u8 zb_routeDiscReq(nlme_routeDisc_req_t *pRouteDiscReq)
 #endif
 }
 
-u8 zb_nlmeLeaveReq(nlme_leave_req_t *pLeaveReq)
+uint8_t zb_nlmeLeaveReq(nlme_leave_req_t *pLeaveReq)
 {
 	return zbi_nwkRequest(NWK_NLME_LEAVE_REQ, pLeaveReq, sizeof *pLeaveReq);
 }
@@ -360,10 +360,10 @@ bool zb_isUnderRejoinMode(void)
 
 /* ---- joins and fixed networks (zbapi.md 4) ------------------------------ */
 
-void zb_joinAFixedNetwork(u8 channel, u16 panId, u16 shortAddr, u8 *extPanId, u8 *nwkKey,
-			  u8 *tcAddr)
+void zb_joinAFixedNetwork(uint8_t channel, uint16_t panId, uint16_t shortAddr, uint8_t *extPanId, uint8_t *nwkKey,
+			  uint8_t *tcAddr)
 {
-	tl_zbMacChannelSet(channel);
+	zb_MacChannelSet(channel);
 	g_zbMacPib.phyChannelCur = channel;
 	g_zbMacPib.panId = panId;
 	g_zbNIB.panId = panId;
@@ -386,9 +386,9 @@ void zb_extPanIdRejoin(extPANId_t extPanId)
 				 zdo_cfg_attributes.config_nwk_scan_duration);
 }
 
-bool zb_bindingTblSearched(u16 clusterID, u8 srcEp)
+bool zb_bindingTblSearched(uint16_t clusterID, uint8_t srcEp)
 {
-	u8 i;
+	uint8_t i;
 
 	for (i = 0; i < APS_BINDING_TABLE_SIZE; i++) {
 		const aps_binding_entry_t *e = &g_apsBindingTbl[i];

@@ -29,24 +29,24 @@
 #include "aps_if.h"
 #include "aps_api.h"
 
-zdo_status_t zbi_nwkRequest(u8 primitive, const void *req, u16 len);
+zdo_status_t zbi_nwkRequest(uint8_t primitive, const void *req, uint16_t len);
 void zdo_manyToOneStart(void); /* C, does nothing unless a concentrator */
 zdo_status_t localBindUnbind(bool isBinding, const zdo_bind_req_t *pReq);
-u8 zdp_seqNext(void); /* the one ZDP transaction sequence number */
+uint8_t zdp_seqNext(void); /* the one ZDP transaction sequence number */
 /* Send a ZDP frame whose payload starts with the sequence number. */
-bool zdp_frameSend(u16 dst, u16 cluster, const u8 *payload, u8 len);
+bool zdp_frameSend(uint16_t dst, uint16_t cluster, const uint8_t *payload, uint8_t len);
 /* Cancel every network manager procedure and timer (leave, reset). */
 void zdo_mgrAbort(void);
 void zdo_devAnnounce(void);
 void zdo_pollStop(void);
 /* The period polling runs at, 0 when it does not run. */
-u32 zdo_pollPeriod(void);
+uint32_t zdo_pollPeriod(void);
 /* Start again what the pool gave no timer for. */
 void zdo_leaveSecondTick(void);
 #if ZB_COORDINATOR_ROLE
 void zdp_edbSecondTick(void);
 #endif
-void zdo_pollStart(u32 periodMs); /* zdo_leave.c */
+void zdo_pollStart(uint32_t periodMs); /* zdo_leave.c */
 /* zdp_mgmt.c: an energy scan of a Mgmt_NWK_Update. TRUE: buf was taken. */
 bool zdo_nwkUpdateScanCnf(void *buf);
 /* Count of consecutive parent failures; NWK status 0x09. */
@@ -55,7 +55,7 @@ void zdo_parentOk(void);
 void zdo_parentAnnceStart(void);
 
 /* zdp_server.c: the common part of a request that is answered at once. */
-typedef u8 (*zdp_serveFn)(const aps_data_ind_t *ind, const u8 *a, u8 *pdu);
-void zdp_serve(void *buf, u8 minLen, zdp_serveFn fn);
+typedef uint8_t (*zdp_serveFn)(const aps_data_ind_t *ind, const uint8_t *a, uint8_t *pdu);
+void zdp_serve(void *buf, uint8_t minLen, zdp_serveFn fn);
 
 #endif /* ZDO_INT_H */

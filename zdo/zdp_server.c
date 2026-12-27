@@ -45,12 +45,12 @@
 
 /* ---- common helpers ------------------------------------------------------ */
 
-static u16 ownShort(void)
+static uint16_t ownShort(void)
 {
 	return NIB_NETWORK_ADDRESS();
 }
 
-static bool isOwnIeee(const u8 *ext)
+static bool isOwnIeee(const uint8_t *ext)
 {
 	return memcmp(ext, NIB_IEEE_ADDRESS(), sizeof(addrExt_t)) == 0;
 }
@@ -61,25 +61,25 @@ static bool isBroadcastReq(const aps_data_ind_t *ind)
 }
 
 /* Response to the requester: the request cluster with bit 15 set. */
-static void rspSend(const aps_data_ind_t *ind, const u8 *pdu, u8 len)
+static void rspSend(const aps_data_ind_t *ind, const uint8_t *pdu, uint8_t len)
 {
-	(void)zdp_frameSend(ind->src_short_addr, (u16)(ind->cluster_id | 0x8000), pdu, len);
+	(void)zdp_frameSend(ind->src_short_addr, (uint16_t)(ind->cluster_id | 0x8000), pdu, len);
 }
 
 #if ZB_ROUTER_ROLE
 /* An end-device child of this device (zdo.md 6.2). */
-static bool isEdChild(const tl_zb_normal_neighbor_entry_t *e)
+static bool isEdChild(const zb_normal_neighbor_entry_t *e)
 {
 	return e != NULL && e->deviceType == NWK_DEVICE_TYPE_ED &&
 	       e->relationship == NEIGHBOR_IS_CHILD;
 }
 
-static u8 edChildCount(void)
+static uint8_t edChildCount(void)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 i, n = 0;
+	zb_normal_neighbor_entry_t *e;
+	uint8_t i, n = 0;
 
-	for (i = 0; (e = tl_zbNeighborEntryGetFromIdx(i)) != NULL; i++) {
+	for (i = 0; (e = zb_NeighborEntryGetFromIdx(i)) != NULL; i++) {
 		if (isEdChild(e)) {
 			n++;
 		}
@@ -88,15 +88,15 @@ static u8 edChildCount(void)
 }
 
 /* Short address of the k-th end-device child in table order. */
-static u16 edChildAt(u8 k)
+static uint16_t edChildAt(uint8_t k)
 {
-	tl_zb_normal_neighbor_entry_t *e;
-	u8 i, n = 0;
+	zb_normal_neighbor_entry_t *e;
+	uint8_t i, n = 0;
 
-	for (i = 0; (e = tl_zbNeighborEntryGetFromIdx(i)) != NULL; i++) {
+	for (i = 0; (e = zb_NeighborEntryGetFromIdx(i)) != NULL; i++) {
 		if (isEdChild(e)) {
 			if (n == k) {
-				return tl_zbshortAddrByIdx(e->addrmapIdx);
+				return zb_shortAddrByIdx(e->addrmapIdx);
 			}
 			n++;
 		}
@@ -106,7 +106,7 @@ static u16 edChildAt(u8 k)
 #endif /* ZB_ROUTER_ROLE */
 
 /* Whether addr is this device or one of its end-device children. */
-static bool findByShort(u16 addr, addrExt_t ieee)
+static bool findByShort(uint16_t addr, addrExt_t ieee)
 {
 	if (addr == ownShort()) {
 		memcpy(ieee, NIB_IEEE_ADDRESS(), sizeof(addrExt_t));
@@ -114,10 +114,10 @@ static bool findByShort(u16 addr, addrExt_t ieee)
 	}
 #if ZB_ROUTER_ROLE
 	{
-		tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(addr);
+		zb_normal_neighbor_entry_t *e = nwk_neTblGetByShortAddr(addr);
 
 		if (isEdChild(e)) {
-			tl_zbExtAddrByIdx(e->addrmapIdx, ieee);
+			zb_ExtAddrByIdx(e->addrmapIdx, ieee);
 			return TRUE;
 		}
 	}
@@ -125,7 +125,7 @@ static bool findByShort(u16 addr, addrExt_t ieee)
 	return FALSE;
 }
 
-static bool findByExt(const u8 *ext, u16 *addr)
+static bool findByExt(const uint8_t *ext, uint16_t *addr)
 {
 	addrExt_t key;
 
@@ -136,10 +136,10 @@ static bool findByExt(const u8 *ext, u16 *addr)
 	}
 #if ZB_ROUTER_ROLE
 	{
-		tl_zb_normal_neighbor_entry_t *e = nwk_neTblGetByExtAddr(key);
+		zb_normal_neighbor_entry_t *e = nwk_neTblGetByExtAddr(key);
 
 		if (isEdChild(e)) {
-			*addr = tl_zbshortAddrByIdx(e->addrmapIdx);
+			*addr = zb_shortAddrByIdx(e->addrmapIdx);
 			return TRUE;
 		}
 	}
@@ -149,7 +149,7 @@ static bool findByExt(const u8 *ext, u16 *addr)
 
 /* Status for an address of interest that is not this device (zdo.md 6.1).
  * descriptor: TRUE for node, power, simple and match requests. */
-static u8 mismatchStatus(u16 addr, bool descriptor)
+static uint8_t mismatchStatus(uint16_t addr, bool descriptor)
 {
 #if ZB_ROUTER_ROLE
 	if (descriptor && isEdChild(nwk_neTblGetByShortAddr(addr))) {
@@ -166,29 +166,29 @@ static u8 mismatchStatus(u16 addr, bool descriptor)
 
 /* Registered endpoints up to the Green Power one, ascending, at most max
  * (zdo.md 6.4). */
-static u8 appEndpoints(u8 *list, u8 max)
+static uint8_t appEndpoints(uint8_t *list, uint8_t max)
 {
-	u16 ep;
-	u8 n = 0;
+	uint16_t ep;
+	uint8_t n = 0;
 
 	for (ep = 1; ep <= ZDP_EP_GP && n < max; ep++) {
-		if (af_simpleDescGet((u8)ep) != NULL) {
-			list[n++] = (u8)ep;
+		if (af_simpleDescGet((uint8_t)ep) != NULL) {
+			list[n++] = (uint8_t)ep;
 		}
 	}
 	return n;
 }
 
 /* Whether one of the cnt little-endian cluster ids at req is in lst. */
-static bool listMatch(const u16 *lst, u8 n, const u8 *req, u8 cnt)
+static bool listMatch(const uint16_t *lst, uint8_t n, const uint8_t *req, uint8_t cnt)
 {
-	u8 i, k;
+	uint8_t i, k;
 
 	if (lst == NULL) {
 		return FALSE;
 	}
 	for (k = 0; k < cnt; k++) {
-		u16 cluster = zbi_get16(req + 2 * k);
+		uint16_t cluster = zbi_get16(req + 2 * k);
 
 		for (i = 0; i < n; i++) {
 			if (lst[i] == cluster) {
@@ -205,12 +205,12 @@ static bool listMatch(const u16 *lst, u8 n, const u8 *req, u8 cnt)
  * the request is released. */
 #define ZDP_BCAST_TOO 0x80 /* in minLen */
 
-void zdp_serve(void *buf, u8 minLen, zdp_serveFn fn)
+void zdp_serve(void *buf, uint8_t minLen, zdp_serveFn fn)
 {
 	zb_buf_t *b = (zb_buf_t *)buf;
 	const aps_data_ind_t *ind = (const aps_data_ind_t *)b->buf;
-	u8 pdu[ZDP_RSP_MAX];
-	u8 n;
+	uint8_t pdu[ZDP_RSP_MAX];
+	uint8_t n;
 
 	if (ind->asdu != NULL && ind->asduLength >= (minLen & ~ZDP_BCAST_TOO) &&
 	    ((minLen & ZDP_BCAST_TOO) || !isBroadcastReq(ind))) {
@@ -229,14 +229,14 @@ void zdp_serve(void *buf, u8 minLen, zdp_serveFn fn)
 static void addrReqProcess(zb_buf_t *b)
 {
 	aps_data_ind_t *ind = (aps_data_ind_t *)b->buf;
-	const u8 *a = ind->asdu;
+	const uint8_t *a = ind->asdu;
 	bool isNwk = ind->cluster_id == NWK_ADDR_REQ_CLID;
 	/* The device asked about. */
 	addrExt_t devIeee;
-	u16 devNwk = ZBI_ADDR_NONE;
-	u8 type, start, status, n;
+	uint16_t devNwk = ZBI_ADDR_NONE;
+	uint8_t type, start, status, n;
 	bool found;
-	u8 pdu[ZDP_RSP_MAX];
+	uint8_t pdu[ZDP_RSP_MAX];
 
 	if (isNwk) {
 		memcpy(devIeee, a + 1, sizeof(addrExt_t));
@@ -274,8 +274,8 @@ static void addrReqProcess(zb_buf_t *b)
 #if ZB_ROUTER_ROLE
 	/* Child list: type 1 on a successful answer. An end device gives no list. */
 	if (status == ZDO_SUCCESS && type == 1) {
-		u8 total = edChildCount();
-		u8 cnt, k;
+		uint8_t total = edChildCount();
+		uint8_t cnt, k;
 
 		if (total == 0) {
 			pdu[n++] = 0;
@@ -283,14 +283,14 @@ static void addrReqProcess(zb_buf_t *b)
 			pdu[n++] = 0;
 			pdu[n++] = start;
 		} else {
-			cnt = (u8)(total - start);
+			cnt = (uint8_t)(total - start);
 			if (cnt > ZDP_CHILD_MAX) {
 				cnt = ZDP_CHILD_MAX;
 			}
 			pdu[n++] = cnt;
 			pdu[n++] = start;
 			for (k = 0; k < cnt; k++) {
-				(void)zbi_put16(pdu + n, edChildAt((u8)(start + k)));
+				(void)zbi_put16(pdu + n, edChildAt((uint8_t)(start + k)));
 				n += 2;
 			}
 		}
@@ -308,7 +308,7 @@ static int addrReqRun(void *arg)
 	return -1;
 }
 
-static void addrReqPost(zb_buf_t *b, u8 minLen)
+static void addrReqPost(zb_buf_t *b, uint8_t minLen)
 {
 	aps_data_ind_t *ind = (aps_data_ind_t *)b->buf;
 
@@ -334,11 +334,11 @@ void zdo_ieeeAddrIndicate(void *buf)
 /* Simple descriptor (zdo.md 6.3 and the SDK layout): the bytes after the
  * length octet. Returns the number of octets written. */
 /* The 13 octets of the node descriptor (R22 2.3.2.3). */
-static u8 nodeDescEncode(u8 *p, const node_descriptor_t *nd)
+static uint8_t nodeDescEncode(uint8_t *p, const node_descriptor_t *nd)
 {
-	p[0] = (u8)(nd->logical_type | (nd->complex_descriptor_ava << 3) |
+	p[0] = (uint8_t)(nd->logical_type | (nd->complex_descriptor_ava << 3) |
 		    (nd->user_descriptor_ava << 4) | (nd->reserved << 5));
-	p[1] = (u8)(nd->aps_flag | (nd->freq_band << 3));
+	p[1] = (uint8_t)(nd->aps_flag | (nd->freq_band << 3));
 	p[2] = nd->mac_capability_flag;
 	p[3] = nd->mcL8;
 	p[4] = nd->mcH8;
@@ -350,15 +350,15 @@ static u8 nodeDescEncode(u8 *p, const node_descriptor_t *nd)
 	return 13;
 }
 
-static u8 simpleDescEncode(u8 *p, const af_simple_descriptor_t *sd)
+static uint8_t simpleDescEncode(uint8_t *p, const af_simple_descriptor_t *sd)
 {
-	u8 *q = p;
-	u8 i;
+	uint8_t *q = p;
+	uint8_t i;
 
 	*q++ = sd->endpoint;
 	q = zbi_put16(q, sd->app_profile_id);
 	q = zbi_put16(q, sd->app_dev_id);
-	*q++ = (u8)(sd->app_dev_ver & 0x0f);
+	*q++ = (uint8_t)(sd->app_dev_ver & 0x0f);
 	*q++ = sd->app_in_cluster_count;
 	for (i = 0; i < sd->app_in_cluster_count; i++) {
 		q = zbi_put16(q, sd->app_in_cluster_lst[i]);
@@ -367,11 +367,11 @@ static u8 simpleDescEncode(u8 *p, const af_simple_descriptor_t *sd)
 	for (i = 0; i < sd->app_out_cluster_count; i++) {
 		q = zbi_put16(q, sd->app_out_cluster_lst[i]);
 	}
-	return (u8)(q - p);
+	return (uint8_t)(q - p);
 }
 
 /* Endpoint check of the simple descriptor request (zdo.md 6.3). */
-static bool simpleEpAccepted(u8 ep)
+static bool simpleEpAccepted(uint8_t ep)
 {
 	if (ep == 0) {
 		return FALSE;
@@ -386,11 +386,11 @@ static bool simpleEpAccepted(u8 ep)
 #endif
 }
 
-static u8 descriptorsRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
+static uint8_t descriptorsRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8_t *pdu)
 {
-	u16 addr;
-	u8 n = 4; /* TSN, status, address */
-	u8 status = ZDO_SUCCESS;
+	uint16_t addr;
+	uint8_t n = 4; /* TSN, status, address */
+	uint8_t status = ZDO_SUCCESS;
 
 	if (ind->cluster_id == SIMPLE_DESC_REQ_CLID && ind->asduLength < ZDP_SIMPLE_REQ_LEN) {
 		return 0;
@@ -406,17 +406,17 @@ static u8 descriptorsRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
 		node_descriptor_t nd;
 
 		af_nodeDescriptorCopy(&nd);
-		n = (u8)(n + nodeDescEncode(pdu + n, &nd));
+		n = (uint8_t)(n + nodeDescEncode(pdu + n, &nd));
 	} else if (ind->cluster_id == POWER_DESC_REQ_CLID) {
 		power_descriptor_t pd;
 
 		af_powerDescriptorCopy(&pd);
-		pdu[n++] = (u8)(pd.current_power_mode | (pd.available_power_sources << 4));
-		pdu[n++] = (u8)(pd.current_power_source | (pd.current_power_source_level << 4));
+		pdu[n++] = (uint8_t)(pd.current_power_mode | (pd.available_power_sources << 4));
+		pdu[n++] = (uint8_t)(pd.current_power_source | (pd.current_power_source_level << 4));
 	} else {
-		u8 ep = a[3];
+		uint8_t ep = a[3];
 		const af_simple_descriptor_t *sd = NULL;
-		u8 size = 0;
+		uint8_t size = 0;
 
 		if (!simpleEpAccepted(ep)) {
 			status = ZDO_INVALID_EP;
@@ -425,7 +425,7 @@ static u8 descriptorsRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
 			if (sd == NULL) {
 				status = ZDO_NOT_ACTIVE;
 			} else {
-				size = (u8)(8 + 2 * (sd->app_in_cluster_count +
+				size = (uint8_t)(8 + 2 * (sd->app_in_cluster_count +
 						     sd->app_out_cluster_count));
 				if (4 + 1 + size > ZDP_RSP_MAX) {
 					status = ZDO_INSUFFICIENT_SPACE;
@@ -434,7 +434,7 @@ static u8 descriptorsRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
 		}
 		if (status == ZDO_SUCCESS) {
 			pdu[n++] = size;
-			n = (u8)(n + simpleDescEncode(pdu + n, sd));
+			n = (uint8_t)(n + simpleDescEncode(pdu + n, sd));
 		} else {
 			pdu[n++] = 0;
 		}
@@ -451,10 +451,10 @@ void zdo_descriptorsIndicate(void *buf)
 
 /* ---- Active_EP_req (zdo.md 6.4) ------------------------------------------ */
 
-static u8 activeEpRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
+static uint8_t activeEpRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8_t *pdu)
 {
-	u16 addr = zbi_get16(a + 1);
-	u8 cnt = 0;
+	uint16_t addr = zbi_get16(a + 1);
+	uint8_t cnt = 0;
 
 	if (addr == ownShort()) {
 		pdu[1] = ZDO_SUCCESS;
@@ -464,7 +464,7 @@ static u8 activeEpRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
 	}
 	(void)zbi_put16(pdu + 2, addr);
 	pdu[4] = cnt;
-	return (u8)(5 + cnt);
+	return (uint8_t)(5 + cnt);
 }
 
 void zdo_activeEpIndicate(void *buf)
@@ -474,21 +474,21 @@ void zdo_activeEpIndicate(void *buf)
 
 /* ---- Match_Desc_req (zdo.md 6.5) ----------------------------------------- */
 
-static u8 matchRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
+static uint8_t matchRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8_t *pdu)
 {
 	bool bcast = isBroadcastReq(ind);
-	u16 addr, profile;
-	u8 nIn, nOut;
-	u8 ep, cnt = 0;
-	u8 status;
+	uint16_t addr, profile;
+	uint8_t nIn, nOut;
+	uint8_t ep, cnt = 0;
+	uint8_t status;
 
 	nIn = a[5];
 	if (nIn > ZDP_MATCH_MAX || ind->asduLength < ZDP_MATCH_FIXED_LEN + 2 * nIn + 1) {
 		return 0;
 	}
 	nOut = a[6 + 2 * nIn];
-	if ((u16)nIn + nOut > ZDP_MATCH_MAX ||
-	    ind->asduLength < ZDP_MATCH_FIXED_LEN + 2 * ((u16)nIn + nOut) + 1) {
+	if ((uint16_t)nIn + nOut > ZDP_MATCH_MAX ||
+	    ind->asduLength < ZDP_MATCH_FIXED_LEN + 2 * ((uint16_t)nIn + nOut) + 1) {
 		return 0;
 	}
 	addr = zbi_get16(a + 1);
@@ -532,7 +532,7 @@ static u8 matchRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
 	pdu[1] = ZDO_SUCCESS;
 	(void)zbi_put16(pdu + 2, ownShort());
 	pdu[4] = cnt;
-	return (u8)(5 + cnt);
+	return (uint8_t)(5 + cnt);
 }
 
 void zdo_matchDescriptorIndicate(void *buf)
@@ -542,13 +542,13 @@ void zdo_matchDescriptorIndicate(void *buf)
 
 /* ---- System_Server_Discovery_req (zdo.md 6.6) ---------------------------- */
 
-static u8 sysServerRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
+static uint8_t sysServerRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8_t *pdu)
 {
 	node_descriptor_t nd;
-	u16 res;
+	uint16_t res;
 
 	af_nodeDescriptorCopy(&nd);
-	res = (u16)(nd.server_mask & zbi_get16(a + 1));
+	res = (uint16_t)(nd.server_mask & zbi_get16(a + 1));
 	if (res == 0) {
 		return 0;
 	}
@@ -564,12 +564,12 @@ void zdo_SysServerDiscoveryIndicate(void *buf)
 
 /* ---- Bind_req and Unbind_req (zdo.md 6.7) -------------------------------- */
 
-static u8 bindRsp(const aps_data_ind_t *ind, const u8 *a, u8 *pdu)
+static uint8_t bindRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8_t *pdu)
 {
 	bool unbind = ind->cluster_id == UNBIND_REQ_CLID;
-	u8 srcEp, mode, dstEp = 0;
-	u16 group = 0;
-	u8 status;
+	uint8_t srcEp, mode, dstEp = 0;
+	uint16_t group = 0;
+	uint8_t status;
 	zdo_bind_req_t req;
 
 	srcEp = a[9];
@@ -615,9 +615,9 @@ void zdo_bindOrUnbindIndicate(void *buf)
 /* ---- End_Device_Bind_req (zdo.md 6.8) ------------------------------------ */
 
 /* Reply to a requester: TSN and status, to the address it asked from. */
-static void edbReply(u16 dst, u8 tsn, u8 status)
+static void edbReply(uint16_t dst, uint8_t tsn, uint8_t status)
 {
-	u8 pdu[2];
+	uint8_t pdu[2];
 
 	pdu[0] = tsn;
 	pdu[1] = status;
@@ -628,21 +628,21 @@ static void edbReply(u16 dst, u8 tsn, u8 status)
 
 /* One End_Device_Bind_req as parsed. */
 typedef struct {
-	u16 nwk;
-	u8 tsn;
-	u8 srcEp;
-	u16 profile;
+	uint16_t nwk;
+	uint8_t tsn;
+	uint8_t srcEp;
+	uint16_t profile;
 	addrExt_t ieee;
-	u8 nIn;
-	u16 in[ZDP_EDB_CLUSTER_MAX];
-	u8 nOut;
-	u16 out[ZDP_EDB_CLUSTER_MAX];
+	uint8_t nIn;
+	uint16_t in[ZDP_EDB_CLUSTER_MAX];
+	uint8_t nOut;
+	uint16_t out[ZDP_EDB_CLUSTER_MAX];
 } _attribute_aligned_(4) edbReq_t;
 
 /* One device of a matched pair. */
 typedef struct {
-	u16 nwk;
-	u8 ep;
+	uint16_t nwk;
+	uint8_t ep;
 	addrExt_t ieee;
 } _attribute_aligned_(4) edbDev_t;
 
@@ -650,8 +650,8 @@ typedef struct {
  * once, and for each job the cluster and which of them is the source. */
 typedef struct {
 	edbDev_t dev[2]; /* the first and the second request */
-	u16 cluster[ZDP_EDB_CLUSTER_MAX];
-	u16 rev; /* bit i: job i goes from dev[1] to dev[0] */
+	uint16_t cluster[ZDP_EDB_CLUSTER_MAX];
+	uint16_t rev; /* bit i: job i goes from dev[1] to dev[0] */
 } _attribute_aligned_(4) edbRun_t;
 
 enum {
@@ -667,13 +667,13 @@ typedef struct {
 		edbReq_t held;
 		edbRun_t run;
 	} u;
-	u8 jobN;
-	u8 cur;
+	uint8_t jobN;
+	uint8_t cur;
 	bool bind;
 	bool first;
 } _attribute_aligned_(4) edbData_t;
 
-static u8 edbState;
+static uint8_t edbState;
 static edbData_t *edb;
 static ev_timer_event_t *edbTimer;
 
@@ -689,7 +689,7 @@ static void edbFinish(void)
 	edbState = EDB_IDLE;
 	edbDisarm();
 	if (edb != NULL) {
-		(void)ev_buf_free((u8 *)edb);
+		(void)ev_buf_free((uint8_t *)edb);
 		edb = NULL;
 	}
 }
@@ -728,7 +728,7 @@ static void edbStepSend(void);
 static void edbRspCb(void *p)
 {
 	zdo_zdpDataInd_t *ind = (zdo_zdpDataInd_t *)p;
-	u8 st = ZDO_NOT_SUPPORTED;
+	uint8_t st = ZDO_NOT_SUPPORTED;
 
 	if (edbState != EDB_RUNNING) {
 		return;
@@ -753,10 +753,10 @@ static void edbRspCb(void *p)
 
 static void edbStepSend(void)
 {
-	u8 rev = (edb->u.run.rev >> edb->cur) & 1;
+	uint8_t rev = (edb->u.run.rev >> edb->cur) & 1;
 	const edbDev_t *src = &edb->u.run.dev[rev];
 	const edbDev_t *dst = &edb->u.run.dev[rev ^ 1];
-	u8 pdu[22];
+	uint8_t pdu[22];
 	zdo_zdp_req_t req;
 
 	pdu[0] = zdp_seqNext();
@@ -789,9 +789,9 @@ static void edbDevSet(edbDev_t *d, const edbReq_t *r)
 /* Jobs of a matched pair (zdo.md 6.8): each cluster that one device
  * outputs and the other inputs; the output device is the source. Returns the
  * number of jobs, at most ZDP_EDB_CLUSTER_MAX. */
-static u8 edbBuildJobs(edbRun_t *run, const edbReq_t *first, const edbReq_t *second)
+static uint8_t edbBuildJobs(edbRun_t *run, const edbReq_t *first, const edbReq_t *second)
 {
-	u8 n = 0, i, j, dir;
+	uint8_t n = 0, i, j, dir;
 
 	edbDevSet(&run->dev[0], first);
 	edbDevSet(&run->dev[1], second);
@@ -803,7 +803,7 @@ static u8 edbBuildJobs(edbRun_t *run, const edbReq_t *first, const edbReq_t *sec
 		for (i = 0; i < from->nOut && n < ZDP_EDB_CLUSTER_MAX; i++) {
 			for (j = 0; j < to->nIn && n < ZDP_EDB_CLUSTER_MAX; j++) {
 				if (from->out[i] == to->in[j]) {
-					run->rev |= (u16)((u16)dir << n);
+					run->rev |= (uint16_t)((uint16_t)dir << n);
 					run->cluster[n++] = from->out[i];
 				}
 			}
@@ -818,7 +818,7 @@ void zdo_endDeviceBindIndicate(void *buf)
 {
 	zb_buf_t *b = (zb_buf_t *)buf;
 	aps_data_ind_t *ind = (aps_data_ind_t *)b->buf;
-	const u8 *a = ind->asdu;
+	const uint8_t *a = ind->asdu;
 
 	if (isBroadcastReq(ind) || a == NULL || ind->asduLength < 1) {
 		(void)zb_buf_free(b);
@@ -827,9 +827,9 @@ void zdo_endDeviceBindIndicate(void *buf)
 #if ZB_COORDINATOR_ROLE
 	{
 		edbReq_t r;
-		u16 len = ind->asduLength;
-		u8 nOut;
-		u8 i;
+		uint16_t len = ind->asduLength;
+		uint8_t nOut;
+		uint8_t i;
 
 		if (edbState == EDB_RUNNING) {
 			/* A procedure is under way: the request is not answered. */
@@ -848,7 +848,7 @@ void zdo_endDeviceBindIndicate(void *buf)
 		r.srcEp = a[11];
 		r.profile = zbi_get16(a + 12);
 		r.nIn = a[14];
-		if (r.nIn > ZDP_EDB_CLUSTER_MAX || len < 16 + 2 * (u16)r.nIn) {
+		if (r.nIn > ZDP_EDB_CLUSTER_MAX || len < 16 + 2 * (uint16_t)r.nIn) {
 			(void)zb_buf_free(b);
 			return;
 		}
@@ -856,7 +856,7 @@ void zdo_endDeviceBindIndicate(void *buf)
 			r.in[i] = zbi_get16(a + 15 + 2 * i);
 		}
 		nOut = a[15 + 2 * r.nIn];
-		if (nOut > ZDP_EDB_CLUSTER_MAX || len < 16 + 2 * ((u16)r.nIn + nOut)) {
+		if (nOut > ZDP_EDB_CLUSTER_MAX || len < 16 + 2 * ((uint16_t)r.nIn + nOut)) {
 			(void)zb_buf_free(b);
 			return;
 		}
@@ -883,7 +883,7 @@ void zdo_endDeviceBindIndicate(void *buf)
 			edbArm();
 		} else {
 			/* EDB_HELD: this is the partner. */
-			u8 jobs;
+			uint8_t jobs;
 			edbRun_t run;
 
 			edbDisarm();

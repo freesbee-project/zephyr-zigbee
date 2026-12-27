@@ -8,7 +8,7 @@
 #include "zb_buffer.h"
 #include "zb_task_queue.h"
 
-/* Entries of TL_Q_EV_TASK kept for internal tasks (mac.md 2.1). */
+/* Entries of ZB_Q_EV_TASK kept for internal tasks (mac.md 2.1). */
 #define MAC_RX_TASKQ_RESERVE 5
 
 /* MAC command identifiers (mac.md 3.4). */
@@ -27,10 +27,10 @@ static void mac_rxTask(void *arg);
  * octet, len its length with the check sequence. The buffer is released here
  * for acknowledgements and for frames that cannot be queued; otherwise the
  * library keeps it and the frame is parsed by mac_rxTask. */
-_attribute_ram_code_ void zb_macDataRecvHandler(u8 *rxBuf, u8 *data, u8 len, u8 ackPkt,
-						u32 timestamp, s8 rssi)
+_attribute_ram_code_ void zb_macDataRecvHandler(uint8_t *rxBuf, uint8_t *data, uint8_t len, uint8_t ackPkt,
+						uint32_t timestamp, int8_t rssi)
 {
-	zb_buf_t *buf = (zb_buf_t *)tl_phyRxBufTozbBuf(rxBuf);
+	zb_buf_t *buf = (zb_buf_t *)zb_phyRxBufTozbBuf(rxBuf);
 
 	(void)timestamp;
 
@@ -50,13 +50,13 @@ _attribute_ram_code_ void zb_macDataRecvHandler(u8 *rxBuf, u8 *data, u8 len, u8 
 		return;
 	}
 
-	if ((u8)(ZB_TASKQ_USERUSE_SIZE - tl_zbUserTaskQNum()) <= MAC_RX_TASKQ_RESERVE) {
+	if ((uint8_t)(ZB_TASKQ_USERUSE_SIZE - zb_UserTaskQNum()) <= MAC_RX_TASKQ_RESERVE) {
 		zb_buf_free(buf);
 		return;
 	}
 
 	buf->hdr.rssi = rssi;
-	(void)tl_zbTaskPost(mac_rxTask, buf);
+	(void)zb_TaskPost(mac_rxTask, buf);
 }
 
 /* Drops a frame in main context: releases its buffer. */
@@ -69,7 +69,7 @@ static void mac_rxDrop(mac_rxFrame_t *rx)
  * buffer from then on. Frames not handled here are released. */
 static void mac_rxCommand(mac_rxFrame_t *rx)
 {
-	u8 id = rx->payload[0];
+	uint8_t id = rx->payload[0];
 	bool scanAllowed = (id == MAC_CMD_REALIGN);
 
 	if (mac_mlmeAssocAwaitingData() && id != MAC_CMD_ASSOC_RSP) {
@@ -103,18 +103,18 @@ static void mac_rxCommand(mac_rxFrame_t *rx)
 static void mac_rxTask(void *arg)
 {
 	zb_buf_t *buf = (zb_buf_t *)arg;
-	u8 *p = tl_zbBufToPhyRxBuf((u8 *)buf);
-	u8 len = (u8)ZB_RADIO_ACTUAL_PAYLOAD_LEN(p);
+	uint8_t *p = zb_BufToPhyRxBuf((uint8_t *)buf);
+	uint8_t len = (uint8_t)ZB_RADIO_ACTUAL_PAYLOAD_LEN(p);
 	mac_rxFrame_t rx;
 
 	rx.buf = buf;
 	rx.frame = p + ZB_RADIO_RX_HDR_LEN;
 	/* The check sequence is not part of the header. */
-	if (len < 2 || !mac_hdrParse(&rx.hdr, rx.frame, (u8)(len - 2))) {
+	if (len < 2 || !mac_hdrParse(&rx.hdr, rx.frame, (uint8_t)(len - 2))) {
 		goto drop;
 	}
 	rx.payload = rx.frame + rx.hdr.len;
-	rx.payloadLen = (u8)(len - 2 - rx.hdr.len);
+	rx.payloadLen = (uint8_t)(len - 2 - rx.hdr.len);
 	if (rx.payloadLen == 0) {
 		goto drop;
 	}
