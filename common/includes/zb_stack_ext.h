@@ -12,5 +12,13 @@ bool mac_txBusy(void);
 /* For a radio that handles acknowledgements itself: the frame with this
  * sequence number was acknowledged. */
 void mac_txAckReceived(uint8_t seq, bool pending, int8_t rssi);
+/* The timer that waits for the network key runs. */
+bool zdo_authWaitActive(void);
+/* A rejoin with back off waits for its next attempt. */
+bool zdo_rejoinBackoffActive(void);
+/* A network discovery of the application runs. */
+bool zdo_discoveryActive(void);
+/* Cancels every procedure and timer of the network manager. */
+void zdo_mgrAbort(void);
 
 #endif /* ZB_STACK_EXT_H */
