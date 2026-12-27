@@ -17,6 +17,7 @@
  * headers below declare their prototypes against, so it comes first.
  */
 #include "zb_common.h"
+#include "zb_platform_internal.h"
 
 #include "ev_timer.h"
 #include "aps/aps_api.h"
@@ -33,15 +34,6 @@ LOG_MODULE_REGISTER(zigbee_ed_sleep, CONFIG_ZIGBEE_LOG_LEVEL);
  * bootstrap latency and would create a reset loop instead of a useful poll.
  */
 #define ZB_ED_SLEEP_MIN_INTERVAL_MS 20U
-
-/*
- * The transmit queue head, NULL while the queue is empty.  The vendor SDK
- * header declares neither this nor any other emptiness test, so the port
- * declares it here rather than diverging from an imported header.  The count
- * that is exported, mac_data_pending(), reports the frames queued *behind* the
- * head and reads as zero with one frame still waiting, which is the one case
- * this check exists for.
- */
 
 enum zb_ed_sleep_reject_reason {
 	ZB_ED_SLEEP_REJECT_NOT_JOINED,
