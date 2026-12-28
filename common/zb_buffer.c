@@ -101,6 +101,11 @@ _attribute_ram_code_ uint8_t zb_buf_free(zb_buf_t *buf)
 	}
 
 	r = drv_disable_irq();
+#ifdef CONFIG_ZIGBEE_BUF_DEBUG
+	if (buf->hdr.used == 0) {
+		zb_buf_debug_fail("second release of a packet", buf, __builtin_return_address(0));
+	}
+#endif
 	if (buf->hdr.used == 0 || buf->hdr.macTxFifo) {
 		exc = SYS_EXCEPTTION_ZB_BUFFER_EXCEPTION_FREE_MULTI;
 	} else if (g_mPool.usedNum == 0) {

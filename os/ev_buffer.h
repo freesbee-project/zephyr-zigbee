@@ -165,6 +165,14 @@ buf_sts_t my_ev_buf_free(uint8_t *pBuf, uint16_t line);
 buf_sts_t ev_buf_free(uint8_t *pBuf);
 #endif
 
+#ifdef CONFIG_ZIGBEE_BUF_DEBUG
+/* Report a wrong buffer release and panic. */
+void zb_buf_debug_fail(const char *what, const void *buf, const void *caller);
+extern const void *volatile zb_buf_debug_caller;
+/* The number of event buffers of a group that are allocated now. */
+uint8_t zb_ev_buf_used(uint8_t group);
+#endif
+
 /**
  * @brief       Get the header of a buffer item
  *
