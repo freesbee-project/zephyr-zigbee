@@ -641,6 +641,7 @@ static int schedule_peer_fanout(struct pending_delivery *pending, size_t pending
 				const struct daemon_config *cfg)
 {
 	struct zb_native_sim_socket_medium_msg output;
+	int receivers = 0;
 
 	if (pending == NULL || peers == NULL || sender_addr == NULL || input == NULL ||
 	    cfg == NULL) {
@@ -679,9 +680,10 @@ static int schedule_peer_fanout(struct pending_delivery *pending, size_t pending
 			    false) < 0) {
 			return -ENOSPC;
 		}
+		receivers++;
 	}
 
-	return 0;
+	return receivers;
 }
 
 static int maybe_send_pending(int fd, struct pending_delivery *pending, size_t pending_count,
@@ -935,6 +937,7 @@ int main(int argc, char **argv)
 			uint64_t input_end_us =
 				now_us + zb_native_sim_socket_medium_airtime_us(input.psdu_len);
 			enum zb_native_sim_socket_medium_window_result reserve_result;
+			bool unanswered;
 
 			reserve_result = zb_native_sim_socket_medium_model_reserve_window(
 				&medium, input.channel, now_us, input_end_us, input.tx_power_dbm,
@@ -975,6 +978,8 @@ int main(int argc, char **argv)
 					"socket coordinator: fanout scheduling failed (%d)\n", -rc);
 				break;
 			}
+			unanswered = cfg.relay_only && rc == 0 && input.psdu_len != 0U &&
+				     (input.psdu[0] & 0x20U) != 0U;
 
 			/*
 			 * relay-only mode has no coordinator application logic:
@@ -1037,9 +1042,14 @@ int main(int argc, char **argv)
 				}
 			}
 
+			/*
+			 * Among the nodes alone, a frame that asks for an acknowledgement
+			 * and that no receiver takes fails, as on the air: its sender
+			 * keeps a frame for a sleeping device until the next poll.
+			 */
 			rc = schedule_tx_result(pending, ZB_MEDIUM_MAX_PENDING, &peer_addr,
 						input.node_id, input.channel, input_start_us,
-						input_end_us, false);
+						input_end_us, unanswered);
 			if (rc < 0) {
 				fprintf(stderr,
 					"socket coordinator: TX status scheduling failed (%d)\n",
