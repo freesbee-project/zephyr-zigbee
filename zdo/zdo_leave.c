@@ -286,8 +286,10 @@ static int leaveEndRun(void)
 		mask = aps_ib.aps_channel_mask;
 	}
 	/* The leave is over: frames are received again, the response of the
-	 * rejoin among them. */
-	ZB_SET_USER_STATE(NLME_IDLE);
+	 * rejoin among them. A join that is under way keeps its state. */
+	if (g_zbNwkCtx.user_state == NLME_LEAVING) {
+		ZB_SET_USER_STATE(NLME_IDLE);
+	}
 	if (zdo_nwkRejoinStart(mask, zdo_cfg_attributes.config_nwk_scan_duration) == ZDO_SUCCESS) {
 		return -1;
 	}
