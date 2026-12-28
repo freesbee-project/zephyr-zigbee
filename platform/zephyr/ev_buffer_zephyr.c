@@ -35,6 +35,50 @@ static const uint16_t slab_sizes[] = {
 /* Size of ev_bufItem_t header before data[] field */
 #define HDR_SIZE  OFFSETOF(ev_bufItem_t, data)
 
+#ifdef CONFIG_ZIGBEE_BUF_DEBUG
+const void *volatile zb_buf_debug_caller;
+
+void zb_buf_debug_fail(const char *what, const void *buf, const void *caller)
+{
+	zb_buf_debug_caller = caller;
+	printk("zigbee: %s buffer %p, called from %p\n", what, buf, caller);
+	k_panic();
+}
+
+uint8_t zb_ev_buf_used(uint8_t group)
+{
+	return (group < NUM_SLABS) ? (uint8_t)k_mem_slab_num_used_get(slabs[group]) : 0U;
+}
+
+static struct k_mem_slab *ev_buf_slab_of(const void *p)
+{
+	for (size_t i = 0; i < NUM_SLABS; i++) {
+		if ((const char *)p >= slabs[i]->buffer &&
+		    (const char *)p < slabs[i]->buffer +
+				    slabs[i]->info.num_blocks * slabs[i]->info.block_size) {
+			return slabs[i];
+		}
+	}
+	return NULL;
+}
+
+/* A block that is already on the free list of its slab must not get there twice. */
+static void ev_buf_check_release(struct k_mem_slab *slab, void *block, const void *caller)
+{
+	k_spinlock_key_t key = k_spin_lock(&slab->lock);
+	const char *p = slab->free_list;
+
+	for (uint32_t n = 0U; p != NULL && n < slab->info.num_blocks; n++) {
+		if (p == block) {
+			k_spin_unlock(&slab->lock, key);
+			zb_buf_debug_fail("second release of an event", block, caller);
+		}
+		p = *(char *const *)p;
+	}
+	k_spin_unlock(&slab->lock, key);
+}
+#endif
+
 void ev_buf_init(void)
 {
 	/* k_mem_slab is statically allocated; nothing to do */
@@ -70,6 +114,16 @@ buf_sts_t ev_buf_free(uint8_t *pBuf)
 		return BUFFER_INVALID_PARAMETER;
 	}
 	ev_bufItem_t *item = ev_buf_getHead(pBuf);
+#ifdef CONFIG_ZIGBEE_BUF_DEBUG
+	/* Only the address may be looked at until it is known to be a block. */
+	if (!is_ev_buf(item) ||
+	    ((uintptr_t)item - (uintptr_t)ev_buf_slab_of(item)->buffer) %
+			    ev_buf_slab_of(item)->info.block_size != 0U) {
+		zb_buf_debug_fail("release of a foreign pointer as an event", pBuf,
+				  __builtin_return_address(0));
+	}
+	ev_buf_check_release(ev_buf_slab_of(item), item, __builtin_return_address(0));
+#endif
 	uint32_t idx = item->groupIndex;
 
 	if (idx >= NUM_SLABS) {
