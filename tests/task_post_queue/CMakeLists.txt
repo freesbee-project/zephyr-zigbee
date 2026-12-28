@@ -12,10 +12,12 @@ target_sources(app PRIVATE
   src/main.c
   ${ZIGBEE_DIR}/platform/zephyr/ev_poll_zephyr.c
   ${ZIGBEE_DIR}/platform/zephyr/zb_task_queue_zephyr.c
+  ${ZIGBEE_DIR}/platform/zephyr/zb_task_queue_router.c
 )
 
 # The test builds without the Zigbee subsystem, which defines this.
-target_compile_definitions(app PRIVATE CONFIG_ZIGBEE_CALLBACK_QUEUE_DEPTH=64)
+target_compile_definitions(app PRIVATE CONFIG_ZIGBEE_CALLBACK_QUEUE_DEPTH=64
+  CONFIG_ZIGBEE_TASKQ_DEPTH=4 CONFIG_ZIGBEE_TASKQ_RX_DEPTH=4)
 
 target_include_directories(app PRIVATE
   ${ZIGBEE_DIR}

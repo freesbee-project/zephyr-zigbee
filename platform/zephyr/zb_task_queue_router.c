@@ -63,10 +63,12 @@ uint8_t zb_PrimitivePost(uint8_t layerQ, uint8_t primitive, void *arg)
 
 	if (k_msgq_put(zb_taskq_per_layer[layerQ], &task, K_NO_WAIT) != 0) {
 		/*
-		 * Queue full — drop MAC indications, the vendor frees
-		 * the carrier buffer in this case.
+		 * Queue full. Losing these two indications under load is normal,
+		 * so they are released here. Any other primitive stays with the
+		 * caller, which releases it or tries again.
 		 */
-		if (layerQ == ZB_Q_MAC2NWK) {
+		if (layerQ == ZB_Q_MAC2NWK && (primitive == MAC_MLME_BEACON_NOTIFY_IND ||
+					       primitive == MAC_MCPS_DATA_IND)) {
 			zb_buf_free((zb_buf_t *)arg);
 		}
 		return 0xff;
