@@ -136,7 +136,7 @@ static uint8_t map_aps_status(uint8_t aps)
 	return (aps == APS_STATUS_SUCCESS) ? EMBER_SUCCESS : EMBER_DELIVERY_FAILED;
 }
 
-/* Confirmation from the stack, for every endpoint the host registered. */
+/* Confirmation from the stack, for every endpoint the host registered. AF owns arg. */
 static void ezsp_ep_cnf(void *arg)
 {
 	const apsdeDataConf_t *cnf = (const apsdeDataConf_t *)arg;
@@ -150,8 +150,6 @@ static void ezsp_ep_cnf(void *arg)
 			break;
 		}
 	}
-
-	ev_buf_free((uint8_t *)arg);
 }
 
 /* incomingMessageHandler for an application frame for a host endpoint. */
