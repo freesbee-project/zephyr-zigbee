@@ -6,7 +6,8 @@
 /*
  * Callback queues of the Zigbee thread: transmit completions run before
  * receive parsing, which runs before general callbacks; each lane refuses a
- * post once it is full; one drain runs a bounded number of callbacks.
+ * post once it is full; one drain runs a bounded number of callbacks. And who
+ * owns a buffer that a full queue refuses.
  */
 
 #include <zephyr/kernel.h>
@@ -32,6 +33,36 @@ void zdo_ssInfoUpdate(void)
 	ss_info_updates++;
 }
 
+/* The two buffer pools, reduced to one buffer each and a count of releases. */
+static zb_buf_t packet;
+static uint8_t event[8];
+static int packet_frees;
+static int event_frees;
+
+bool is_zb_buf(void *p)
+{
+	return p == &packet;
+}
+
+uint8_t is_ev_buf(void *p)
+{
+	return p == event;
+}
+
+uint8_t zb_buf_free(zb_buf_t *buf)
+{
+	ARG_UNUSED(buf);
+	packet_frees++;
+	return 0;
+}
+
+buf_sts_t ev_buf_free(uint8_t *p)
+{
+	ARG_UNUSED(p);
+	event_frees++;
+	return BUFFER_SUCC;
+}
+
 static void record(void *arg)
 {
 	order[ran++] = POINTER_TO_INT(arg);
@@ -51,6 +82,8 @@ static void reset(void *fixture)
 	zb_sched_init();
 	ran = 0;
 	ss_info_updates = 0;
+	packet_frees = 0;
+	event_frees = 0;
 	k_sem_reset(&zb_ev_sem);
 }
 
@@ -89,6 +122,42 @@ ZTEST(task_post_queue, test_lanes_refuse_posts_when_full)
 		zassert_equal(zb_TxTaskPost(record, INT_TO_POINTER(i)), RET_OK);
 	}
 	zassert_equal(zb_TxTaskPost(record, NULL), RET_BUSY);
+}
+
+ZTEST(task_post_queue, test_full_queue_releases_the_buffer_of_a_task)
+{
+	for (int i = 0; i < POST_DEPTH; i++) {
+		zassert_equal(zb_TaskPost(record, &packet), RET_OK);
+	}
+	zassert_equal(packet_frees, 0);
+
+	zassert_equal(zb_TaskPost(record, &packet), RET_BUSY);
+	zassert_equal(packet_frees, 1);
+	zassert_equal(zb_TaskPost(record, event), RET_BUSY);
+	zassert_equal(event_frees, 1);
+	/* Not a buffer: nothing to release. */
+	zassert_equal(zb_TaskPost(record, INT_TO_POINTER(7)), RET_BUSY);
+	zassert_equal(packet_frees + event_frees, 2);
+}
+
+ZTEST(task_post_queue, test_full_primitive_queue_releases_only_lossy_indications)
+{
+	static const uint8_t kept[] = {MAC_MCPS_DATA_CNF, MAC_MLME_ASSOCIATE_CNF,
+				       MAC_MLME_POLL_IND};
+
+	for (int i = 0; i < CONFIG_ZIGBEE_TASKQ_RX_DEPTH; i++) {
+		zassert_equal(zb_PrimitivePost(ZB_Q_MAC2NWK, MAC_MCPS_DATA_IND, &packet), RET_OK);
+	}
+
+	for (size_t i = 0; i < ARRAY_SIZE(kept); i++) {
+		zassert_not_equal(zb_PrimitivePost(ZB_Q_MAC2NWK, kept[i], &packet), RET_OK);
+	}
+	zassert_equal(packet_frees, 0);
+
+	zassert_not_equal(zb_PrimitivePost(ZB_Q_MAC2NWK, MAC_MCPS_DATA_IND, &packet), RET_OK);
+	zassert_not_equal(zb_PrimitivePost(ZB_Q_MAC2NWK, MAC_MLME_BEACON_NOTIFY_IND, &packet),
+			  RET_OK);
+	zassert_equal(packet_frees, 2);
 }
 
 ZTEST(task_post_queue, test_tx_before_rx_before_general)

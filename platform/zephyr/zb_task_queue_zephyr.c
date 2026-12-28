@@ -166,6 +166,20 @@ uint8_t zb_TxTaskPost(zb_callback_t fn, void *arg)
 	return RET_OK;
 }
 
+/*
+ * A buffer handed to zb_TaskPost() belongs to the queue, also when the queue is
+ * full: the stack does not touch it again after the call. Other arguments, such
+ * as numbers cast to a pointer, are left alone.
+ */
+static void zb_taskq_arg_drop(void *arg)
+{
+	if (is_zb_buf(arg)) {
+		(void)zb_buf_free(arg);
+	} else if (arg != NULL && is_ev_buf(arg)) {
+		(void)ev_buf_free(arg);
+	}
+}
+
 uint8_t zb_TaskPost(zb_callback_t fn, void *arg)
 {
 	k_spinlock_key_t key;
@@ -179,6 +193,7 @@ uint8_t zb_TaskPost(zb_callback_t fn, void *arg)
 
 	if (task_count == ARRAY_SIZE(task_queue)) {
 		k_spin_unlock(&task_lock, key);
+		zb_taskq_arg_drop(arg);
 		return RET_BUSY;
 	}
 
