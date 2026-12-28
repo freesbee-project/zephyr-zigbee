@@ -100,7 +100,7 @@ static void data_confirm(uint8_t status, uint8_t ep, uint8_t tsn)
 	znp_areq(ZNP_SUBSYS_AF, ZNP_AF_DATA_CONFIRM, d, sizeof(d));
 }
 
-/* Confirmation from the stack, for every endpoint the host registered. */
+/* Confirmation from the stack, for every endpoint the host registered. AF owns arg. */
 static void znp_ep_cnf(void *arg)
 {
 	const apsdeDataConf_t *cnf = (const apsdeDataConf_t *)arg;
@@ -113,8 +113,6 @@ static void znp_ep_cnf(void *arg)
 			break;
 		}
 	}
-
-	ev_buf_free((uint8_t *)arg);
 }
 
 /* An application frame for a host endpoint. */
