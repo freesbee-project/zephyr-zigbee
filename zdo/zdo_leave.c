@@ -285,13 +285,13 @@ static int leaveEndRun(void)
 	if (mask == 0) {
 		mask = aps_ib.aps_channel_mask;
 	}
+	/* The leave is over: frames are received again, the response of the
+	 * rejoin among them. */
+	ZB_SET_USER_STATE(NLME_IDLE);
 	if (zdo_nwkRejoinStart(mask, zdo_cfg_attributes.config_nwk_scan_duration) == ZDO_SUCCESS) {
 		return -1;
 	}
-	if (!leaveRetrying) {
-		leaveRetrying = TRUE;
-		ZB_SET_USER_STATE(NLME_IDLE); /* frames are received again */
-	}
+	leaveRetrying = TRUE;
 	return LEAVE_RETRY_MS;
 }
 
