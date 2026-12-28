@@ -71,6 +71,9 @@ static void bdb_commissioningInfoSave(void *arg);
 static void bdb_binding(zdo_bind_dstAddr_t *pDstAddr, uint8_t clusterNum, uint16_t *clusterList);
 static void bdb_findingAndBinding(findBindDst_t *pDstInfo);
 static void bdb_simpleDescReqSend(void *arg);
+/* The IEEE address request of the target in work: waited for, and its TSN. */
+static bool bdb_ieeeReqPending;
+static uint8_t bdb_ieeeReqSn;
 static uint8_t bdb_commissioningFindBind(void);
 static uint8_t bdb_commissioningNetworkFormation(void);
 static uint8_t bdb_commissioningNetworkSteer(void);
@@ -421,6 +424,7 @@ _CODE_BDB_ static bool queueHeadGet(findBindQ_t *pFindBindQ, findBindDst_t *pDst
 static void bdb_findBindRst(void)
 {
     queueClear(g_bdbCtx.pFindBindQ);
+    bdb_ieeeReqPending = FALSE;
     /* Still held when the peer never answered with its IEEE address. */
     ev_buf_free((uint8_t *)g_bdbCtx.matchClusterList);
     g_bdbCtx.matchClusterList = NULL;
@@ -485,6 +489,24 @@ _CODE_BDB_ static void bdb_binding(zdo_bind_dstAddr_t *pDstAddr, uint8_t cluster
     }
 }
 
+/* No address for the target: give it up and go on to the next one. */
+static void bdb_findBindTargetDrop(void)
+{
+    ev_buf_free((uint8_t *)g_bdbCtx.matchClusterList);
+    g_bdbCtx.matchClusterList = NULL;
+    g_bdbCtx.matchClusterNum = 0;
+    ZB_SCHEDULE_TASK(bdb_simpleDescReqSend, NULL);
+}
+
+_CODE_BDB_ static int32_t bdb_ieeeAddrReqTimeoutCb(void *arg)
+{
+    g_bdbCtx.identifyTimer = NULL;
+    bdb_ieeeReqPending = FALSE;
+    bdb_findBindTargetDrop();
+
+    return -1;
+}
+
 /*********************************************************************
  * @fn      bdb_ieeeAddrResp
  *
@@ -499,6 +521,15 @@ _CODE_BDB_ static void bdb_ieeeAddrResp(void *arg)
     zdo_zdpDataInd_t *p = (zdo_zdpDataInd_t *)arg;
     zdo_ieee_addr_resp_t *resp = (zdo_ieee_addr_resp_t *)p->zpdu;
 
+    /* An answer that comes after its target was given up. */
+    if (!bdb_ieeeReqPending || p->seq_num != bdb_ieeeReqSn) {
+        return;
+    }
+    bdb_ieeeReqPending = FALSE;
+    if (g_bdbCtx.identifyTimer) {
+        ZB_TIMER_CANCEL(&g_bdbCtx.identifyTimer);
+    }
+
     if (resp->status == ZDO_SUCCESS) {
         zdo_bind_dstAddr_t bindDstAddr;
         memset((uint8_t *)&bindDstAddr, 0, sizeof(zdo_bind_dstAddr_t));
@@ -508,6 +539,8 @@ _CODE_BDB_ static void bdb_ieeeAddrResp(void *arg)
         ZB_IEEE_ADDR_COPY(bindDstAddr.dstAddr.dstExtAddr, resp->ieee_addr_remote);
 
         bdb_binding(&bindDstAddr, g_bdbCtx.matchClusterNum, g_bdbCtx.matchClusterList);
+    } else {
+        bdb_findBindTargetDrop();
     }
 }
 
@@ -561,6 +594,16 @@ _CODE_BDB_ static void bdb_findingAndBinding(findBindDst_t *pDstInfo)
             ieeeAddrReq.req_type = ZDO_ADDR_REQ_SINGLE_RESP;
 
             zb_zdoIeeeAddrReq(pDstInfo->addr, &ieeeAddrReq, &sn, bdb_ieeeAddrResp);
+
+            uint32_t ieeeAddrReqTimeout = 5000;
+#ifdef ZB_ED_ROLE
+            if (zb_getPollRate()) {
+                ieeeAddrReqTimeout = zb_getPollRate() * 3;
+            }
+#endif
+            bdb_ieeeReqSn = sn;
+            bdb_ieeeReqPending = TRUE;
+            g_bdbCtx.identifyTimer = ZB_TIMER_SCHEDULE(bdb_ieeeAddrReqTimeoutCb, NULL, ieeeAddrReqTimeout);
         } else {
             bindDstAddr.dstAddrMode = APS_LONG_DSTADDR_WITHEP;
             bindDstAddr.dstAddr.dstEp = pDstInfo->endpoint;
