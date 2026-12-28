@@ -328,6 +328,13 @@ static int update_peer_entry(struct medium_peer_entry *peers, size_t peer_count,
 
 	entry = find_peer_by_endpoint(peers, peer_count, addr);
 	if (entry == NULL) {
+		/* A node that was restarted comes from a new port: it keeps its place. */
+		entry = find_peer_by_node(peers, peer_count, msg->node_id);
+		if (entry != NULL) {
+			zb_native_sim_socket_medium_peer_reset(&entry->peer);
+		}
+	}
+	if (entry == NULL) {
 		entry = alloc_peer_entry(peers, peer_count);
 		if (entry == NULL) {
 			return -ENOSPC;
