@@ -19,6 +19,8 @@
 #include "zb_buffer.h"
 
 #define ZDP_RSP_MAX         ZDO_CMD_PAYLOAD_MAX
+/* A simple descriptor may be longer: what one frame carries unfragmented. */
+#define ZDP_SIMPLE_RSP_MAX  80
 /* Address requests are answered 200 ms after reception (zdo.md 6.2). */
 #define ZDP_ADDR_WAIT_MS    200
 /* End_Device_Bind: wait for the partner, and between the steps (zdo.md 6.8). */
@@ -209,7 +211,7 @@ void zdp_serve(void *buf, uint8_t minLen, zdp_serveFn fn)
 {
 	zb_buf_t *b = (zb_buf_t *)buf;
 	const aps_data_ind_t *ind = (const aps_data_ind_t *)b->buf;
-	uint8_t pdu[ZDP_RSP_MAX];
+	uint8_t pdu[ZDP_SIMPLE_RSP_MAX];
 	uint8_t n;
 
 	if (ind->asdu != NULL && ind->asduLength >= (minLen & ~ZDP_BCAST_TOO) &&
@@ -427,7 +429,7 @@ static uint8_t descriptorsRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8
 			} else {
 				size = (uint8_t)(8 + 2 * (sd->app_in_cluster_count +
 						     sd->app_out_cluster_count));
-				if (4 + 1 + size > ZDP_RSP_MAX) {
+				if (4 + 1 + size > ZDP_SIMPLE_RSP_MAX) {
 					status = ZDO_INSUFFICIENT_SPACE;
 				}
 			}
