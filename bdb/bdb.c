@@ -421,6 +421,10 @@ _CODE_BDB_ static bool queueHeadGet(findBindQ_t *pFindBindQ, findBindDst_t *pDst
 static void bdb_findBindRst(void)
 {
     queueClear(g_bdbCtx.pFindBindQ);
+    /* Still held when the peer never answered with its IEEE address. */
+    ev_buf_free((uint8_t *)g_bdbCtx.matchClusterList);
+    g_bdbCtx.matchClusterList = NULL;
+    g_bdbCtx.matchClusterNum = 0;
     memset((uint8_t *)&g_bdbCtx.findDstInfo, 0, sizeof(findBindDst_t));
     memset((uint8_t *)&g_bdbCtx.bindDstInfo, 0, sizeof(findBindDst_t));
 }

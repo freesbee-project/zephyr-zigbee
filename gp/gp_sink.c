@@ -226,20 +226,21 @@ static void gpMultiSensorCommTimeoutStop(void)
 
     if (g_gpsCtx.gpsMultiSensorCommTimeoutEvt) {
         ZB_TIMER_CANCEL(&g_gpsCtx.gpsMultiSensorCommTimeoutEvt);
-
-        for (uint8_t i = 0; i < g_gpsCtx.multiSensorCommBufSize; i++) {
-            if (g_gpsCtx.pMultiSensorCommBuf[i]) {
-                ev_buf_free(g_gpsCtx.pMultiSensorCommBuf[i]);
-                g_gpsCtx.pMultiSensorCommBuf[i] = NULL;
-            }
-        }
-
-        g_gpsCtx.multiSensorCommBufSize = 0;
-        g_gpsCtx.multiSensorTotalNumReport = 0;
-        g_gpsCtx.multiSensorNumOfReport = 0;
-        g_gpsCtx.multiSensorCompleted = 0;
-        g_gpsCtx.multiSensorReportMatched = 0;
     }
+
+    /* Descriptors are cached without a timer too. */
+    for (uint8_t i = 0; i < g_gpsCtx.multiSensorCommBufSize; i++) {
+        if (g_gpsCtx.pMultiSensorCommBuf[i]) {
+            ev_buf_free(g_gpsCtx.pMultiSensorCommBuf[i]);
+            g_gpsCtx.pMultiSensorCommBuf[i] = NULL;
+        }
+    }
+
+    g_gpsCtx.multiSensorCommBufSize = 0;
+    g_gpsCtx.multiSensorTotalNumReport = 0;
+    g_gpsCtx.multiSensorNumOfReport = 0;
+    g_gpsCtx.multiSensorCompleted = 0;
+    g_gpsCtx.multiSensorReportMatched = 0;
 }
 
 static void gpsCommissioningModeExit(void)

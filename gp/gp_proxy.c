@@ -912,7 +912,9 @@ static void gppCommissioningModeProcess(gp_data_ind_t *pGpDataInd)
                                                     buf->gpCommissioningNotificationCmd.gppGpdLink.bits.lqi,
                                                     g_gppCtx.firstToForward, FALSE);
         //printf("delay = %d\n", gppTunnelingDelay);
-        ZB_TIMER_SCHEDULE(gpCommissioningNotificationCmdSend, buf, gppTunnelingDelay);
+        if (!ZB_TIMER_SCHEDULE(gpCommissioningNotificationCmdSend, buf, gppTunnelingDelay)) {
+            ev_buf_free((uint8_t *)buf);
+        }
     } else {
         ev_buf_free((uint8_t *)buf);
     }
