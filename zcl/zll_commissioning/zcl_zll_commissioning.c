@@ -708,14 +708,22 @@ _CODE_ZCL_ static uint8_t zcl_zllCommissionServerCmdHandler(zclIncoming_t *pInMs
 
     case ZCL_CMD_ZLL_COMMISSIONING_GET_GROUP_IDENTIFIERS_RSP:
         {
+            /* total, start index, count, then count records */
             zcl_zllUtilityGetGroupIdsResp_t resp;
-            memcpy((uint8_t *)&resp, pInMsg->pData, sizeof(zcl_zllUtilityGetGroupIdsResp_t));
+            if (pInMsg->dataLen < 3 || pInMsg->dataLen - 3 < pInMsg->pData[2] * sizeof(zcl_groupInfo)) {
+                status = ZCL_STA_MALFORMED_COMMAND;
+                break;
+            }
+            memcpy((uint8_t *)&resp, pInMsg->pData, 3);
+            resp.groupInfoRecord = NULL;
 
             uint16_t pldLen = resp.count * sizeof(zcl_groupInfo);
             zcl_groupInfo *groupList = (zcl_groupInfo *)ev_buf_allocate(pldLen);
             if (groupList) {
                 resp.groupInfoRecord = groupList;
                 memcpy((uint8_t *)groupList, pInMsg->pData+3, pldLen);
+            } else {
+                resp.count = 0;
             }
             zcl_zllGetGroupIdentifiersResponseHandler(&resp);
             if (groupList) {
@@ -726,8 +734,13 @@ _CODE_ZCL_ static uint8_t zcl_zllCommissionServerCmdHandler(zclIncoming_t *pInMs
 
     case ZCL_CMD_ZLL_COMMISSIONING_GET_ENDPOINT_LIST_RSP:
         {
+            /* total, start index, count, then count records */
             zcl_zllUtilityGetEpListResp_t epListResp;
-            memcpy((uint8_t *)&epListResp, pInMsg->pData, sizeof(zcl_zllUtilityGetEpListResp_t));
+            if (pInMsg->dataLen < 3 || pInMsg->dataLen - 3 < pInMsg->pData[2] * sizeof(zcl_zllEndpointInfo_t)) {
+                status = ZCL_STA_MALFORMED_COMMAND;
+                break;
+            }
+            memcpy((uint8_t *)&epListResp, pInMsg->pData, 3);
             epListResp.epInfoRecord = NULL;
 
             uint16_t pldLen = epListResp.count * sizeof(zcl_zllEndpointInfo_t);
@@ -735,6 +748,8 @@ _CODE_ZCL_ static uint8_t zcl_zllCommissionServerCmdHandler(zclIncoming_t *pInMs
             if (epList) {
                 epListResp.epInfoRecord = epList;
                 memcpy((uint8_t *)epList, pInMsg->pData+3, pldLen);
+            } else {
+                epListResp.count = 0;
             }
             zcl_zllGetEndpointListResponseHandler(&epListResp);
             if (epList) {
