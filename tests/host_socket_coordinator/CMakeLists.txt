@@ -10,11 +10,11 @@ target_sources(testbinary PRIVATE
   main.c
   coord_logic.c
   coord_ccm.c
-  ${ZEPHYR_BASE}/tests/common/zb_native_sim_socket_medium.c
-  ${ZEPHYR_BASE}/tests/common/zb_native_sim_socket_medium_model.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/../common/zb_native_sim_socket_medium.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/../common/zb_native_sim_socket_medium_model.c
 )
 
 target_include_directories(testbinary PRIVATE
-  ${ZEPHYR_BASE}/tests/common
+  ${CMAKE_CURRENT_SOURCE_DIR}/../common
   ${ZEPHYR_ZIGBEE_MODULE_DIR}/include
 )
