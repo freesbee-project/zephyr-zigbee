@@ -418,7 +418,7 @@ static uint8_t descriptorsRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8
 	} else {
 		uint8_t ep = a[3];
 		const af_simple_descriptor_t *sd = NULL;
-		uint8_t size = 0;
+		unsigned int size = 0;
 
 		if (!simpleEpAccepted(ep)) {
 			status = ZDO_INVALID_EP;
@@ -427,15 +427,15 @@ static uint8_t descriptorsRsp(const aps_data_ind_t *ind, const uint8_t *a, uint8
 			if (sd == NULL) {
 				status = ZDO_NOT_ACTIVE;
 			} else {
-				size = (uint8_t)(8 + 2 * (sd->app_in_cluster_count +
-						     sd->app_out_cluster_count));
-				if (4 + 1 + size > ZDP_SIMPLE_RSP_MAX) {
+				size = 8u + 2u * ((unsigned int)sd->app_in_cluster_count +
+						  sd->app_out_cluster_count);
+				if (4u + 1u + size > ZDP_SIMPLE_RSP_MAX) {
 					status = ZDO_INSUFFICIENT_SPACE;
 				}
 			}
 		}
 		if (status == ZDO_SUCCESS) {
-			pdu[n++] = size;
+			pdu[n++] = (uint8_t)size;
 			n = (uint8_t)(n + simpleDescEncode(pdu + n, sd));
 		} else {
 			pdu[n++] = 0;
