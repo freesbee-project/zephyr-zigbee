@@ -1750,7 +1750,7 @@ _CODE_ZCL_ zclCfgReportCmd_t *zcl_parseInCfgReportCmd(zclIncoming_t *pCmd)
         }
     }
 
-    uint8_t len = sizeof(zclCfgReportCmd_t) + numAttr * sizeof(zclCfgReportRec_t);
+    uint16_t len = sizeof(zclCfgReportCmd_t) + numAttr * sizeof(zclCfgReportRec_t);
     zclCfgReportCmd_t *p = (zclCfgReportCmd_t *)ev_buf_allocate(len + dataLen);
     if (p != NULL) {
         memset((uint8_t *)p , 0, len + dataLen);
@@ -1867,7 +1867,7 @@ _CODE_ZCL_ status_t zcl_configReportHandler(zclIncoming_t *pCmd)
         return ZCL_STA_INVALID_FIELD;
     }
 
-    uint8_t len = sizeof(zclCfgReportRspCmd_t) + pCfgReportCmd->numAttr * sizeof(zclCfgReportStatus_t);
+    uint16_t len = sizeof(zclCfgReportRspCmd_t) + pCfgReportCmd->numAttr * sizeof(zclCfgReportStatus_t);
     zclCfgReportRspCmd_t *pCfgReportRspCmd = (zclCfgReportRspCmd_t *)ev_buf_allocate(len);
     if (!pCfgReportRspCmd) {
         return ZCL_STA_INSUFFICIENT_SPACE;
@@ -1990,7 +1990,7 @@ _CODE_ZCL_ status_t zcl_readReportCfgHandler(zclIncoming_t *pCmd)
         pCmd->attrCmd = (void *)pReadReportCfgCmd;
     }
 
-    uint8_t len = sizeof(zclReadReportCfgRspCmd_t) + pReadReportCfgCmd->numAttr * sizeof(zclReportCfgRspRec_t);
+    uint16_t len = sizeof(zclReadReportCfgRspCmd_t) + pReadReportCfgCmd->numAttr * sizeof(zclReportCfgRspRec_t);
     zclReadReportCfgRspCmd_t *pReadReportCfgRspCmd = (zclReadReportCfgRspCmd_t *)ev_buf_allocate(len);
     if (!pReadReportCfgRspCmd) {
         return ZCL_STA_INSUFFICIENT_SPACE;
