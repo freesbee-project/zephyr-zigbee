@@ -59,6 +59,7 @@ extern void zb_router_enable_parenting(uint8_t permit_duration);
 #endif
 
 #define APP_BDB_COMMISSIONING_RETRY_MS 5000U
+#define APP_BDB_REJOIN_SCAN_DURATION   3U
 
 #if defined(CONFIG_ZIGBEE_BDB)
 static bool commissioning_start_requested;
@@ -399,6 +400,21 @@ static void app_bdb_active_ep_rsp_cb(void *p)
 void app_bdb_commissioning_status(uint8_t status, bool joinedNetwork)
 {
 #if defined(CONFIG_ZIGBEE_BDB)
+	/*
+	 * The stack tries a rejoin only once. An end device that stays out
+	 * keeps trying, with the back off of ZDO, until it is in again.
+	 */
+	if (APP_BDB_ROLE_ED && !joinedNetwork &&
+	    (status == BDB_COMMISSION_STA_REJOIN_FAILURE ||
+	     status == BDB_COMMISSION_STA_PARENT_LOST)) {
+		uint8_t ret = zb_rejoinReqWithBackOff(ZB_CHANNEL_SCAN_MASK,
+						      APP_BDB_REJOIN_SCAN_DURATION);
+
+		if (ret != 0U) {
+			LOG_WRN("zigbee_shell rejoin not started (status 0x%02x)", ret);
+		}
+		return;
+	}
 	if (joinedNetwork) {
 		zb_search_stop();
 		if (APP_BDB_ROLE_ED) {
