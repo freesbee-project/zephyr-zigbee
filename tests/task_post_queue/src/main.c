@@ -14,6 +14,7 @@
 
 #include "tl_platform.h"
 #include "zb_common.h"
+#include "zb_platform_internal.h"
 
 #define POST_DEPTH   64
 #define RX_DEPTH     64
