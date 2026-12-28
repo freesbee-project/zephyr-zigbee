@@ -29,5 +29,8 @@
 #ifndef DEBUG
 #define DEBUG(compileFlag, ...) do { } while (0)
 #endif
+#ifndef DEBUG_ARRAY
+#define DEBUG_ARRAY(compileFlag, ...) do { } while (0)
+#endif
 
 #endif /* ZEPHYR_SUBSYS_ZIGBEE_TL_COMMON_H_ */
