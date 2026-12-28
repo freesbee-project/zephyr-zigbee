@@ -645,7 +645,9 @@ _CODE_ZCL_ static uint8_t zcl_zllCommissionServerCmdHandler(zclIncoming_t *pInMs
                     g_zllTouchLink.workingChannelBackUp = nscr->logicalChannel;
                 }
                 zcl_zllTouchLinkStartNetworkStartOrJoinTimerStop();
-                ZB_TIMER_SCHEDULE(zcl_zllTouchLinkNetworkStartResponseHandler, nscr, ZB_MIN_STARTUP_DELAY_TIME + 1000);
+                if (!ZB_TIMER_SCHEDULE(zcl_zllTouchLinkNetworkStartResponseHandler, nscr, ZB_MIN_STARTUP_DELAY_TIME + 1000)) {
+                    ev_buf_free((uint8_t *)nscr);
+                }
             } else {
                 ev_buf_free((uint8_t *)nscr);
             }
@@ -843,6 +845,8 @@ _CODE_ZCL_ void zcl_touchLinkStart(void)
     g_zllTouchLink.zllInfo.bf.profileInterop = 1;
 
     /* restore the setting */
+    /* Parameters of a start or join request this device served as a target. */
+    ev_buf_free((uint8_t *)g_zllTouchLink.networkStartInfo);
     g_zllTouchLink.networkStartInfo = NULL;
     g_zllTouchLink.seqNo = 0;
     g_zllTouchLink.state = ZCL_ZLL_COMMISSION_STATE_TOUCHLINK_DISCOVERY;
