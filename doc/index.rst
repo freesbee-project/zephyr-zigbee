@@ -425,7 +425,7 @@ Run from the root of the module, with ``ZEPHYR_BASE`` set. On macOS add
    # the host medium daemon
    tests/host_socket_coordinator/run.sh
 
-   # OTA file packer (needs pytest; fails at present, see KNOWN_ISSUES.md)
+   # OTA file packer (needs pytest)
    python3 -m pytest scripts/tests/test_zigbee_ota_pack.py
 
 Twister does not start on the required Zephyr branch: its platform schema has no

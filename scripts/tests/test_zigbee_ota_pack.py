@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parents[2] / "zigbee_ota_pack.py"
+SCRIPT = Path(__file__).parents[1] / "zigbee_ota_pack.py"
 spec = importlib.util.spec_from_file_location("zigbee_ota_pack", SCRIPT)
 ota_pack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ota_pack)
