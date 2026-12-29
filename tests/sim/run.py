@@ -603,9 +603,11 @@ def test_joins(sim, host, count):
         print("  join %d of %d ok" % (i + 1, count), flush=True)
     print("  %d joins in %.0f s; %d restarts of the device, %d requests repeated"
           % (count, time.time() - started, restarts, host.repeated), flush=True)
-    # About one join in a hundred still fails on the simulated radio, for a
-    # reason not found yet. Two of twenty are let pass.
-    check(restarts <= max(2, count // 20), "too many joins failed")
+    # A transmit result that comes late now and then makes the coordinator send
+    # the association response again, to a device that has switched off, and
+    # take it as not delivered. One join of 200 failed so; one of twenty is let
+    # pass.
+    check(restarts <= max(1, count // 50), "too many joins failed")
 
 
 class Tally:
