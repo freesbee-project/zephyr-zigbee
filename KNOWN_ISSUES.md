@@ -43,7 +43,5 @@ again; this is ordinary IEEE 802.15.4 behaviour.
 
 ## Test tooling
 
-- `scripts/tests/test_zigbee_ota_pack.py` looks for the packer in the wrong
-  directory and fails before running any test.
 - Twister does not start on the required Zephyr branch: its platform schema has
   no `tc32` architecture.
