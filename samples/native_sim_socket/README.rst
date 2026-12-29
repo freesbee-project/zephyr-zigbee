@@ -22,6 +22,8 @@ The role is selected at build time:
   ``coordinator.overlay``; ``uart1`` then speaks the Z-Stack ZNP protocol
   instead (``CONFIG_ZIGBEE_NCP_ZSTACK``), and the host, not the sample,
   forms the network and interviews the devices
+- coordinator for an EZSP host: ``coordinator_ezsp.conf`` and
+  ``coordinator.overlay``
 
 Building and Running
 ********************

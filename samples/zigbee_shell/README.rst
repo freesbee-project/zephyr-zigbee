@@ -8,17 +8,20 @@ Overview
 
 This sample builds a Zigbee node with a Basic and an Identify cluster on
 endpoint 1. On start it restores its network from flash, or, when it has no
-network yet, steers into one that permits joining on channel 11. It then
-announces itself and answers the coordinator's interview.
+network yet, steers into one that permits joining on a channel of
+``CONFIG_ZIGBEE_CHANNEL_MASK`` (all channels by default). It then announces
+itself and answers the coordinator's interview.
 
 The default configuration builds an end device; it is sleepy when the board
 supports and enables the required sleep configuration. ``router.conf`` builds a
 router, which also accepts children. ``coordinator_znp.conf`` builds a
 coordinator that a Z-Stack host (Zigbee2MQTT with ``adapter: zstack``, or ZHA)
-drives over the UART that the board overlay names as ``zigbee,ncp-uart``; the
-ESP32-C6 overlay uses its USB serial/JTAG port. The host forms the network, so
-the node does not start commissioning on its own. On ``zb_gw04`` add
-``coordinator_znp_zb_gw04.conf``, which receives the host UART in the interrupt.
+drives over the UART that the devicetree names as ``zigbee,ncp-uart``;
+``coordinator_ezsp.conf`` does the same for an EZSP host (Zigbee2MQTT with
+``adapter: ember``, or ZHA). The ESP32-C6 and ESP32-H2 overlays use the USB
+serial/JTAG port. The host forms the network, so the node does not start
+commissioning on its own. The extra files that other boards need are listed in
+``doc/index.rst``.
 
 ``on_off.conf`` adds the On/Off cluster server on endpoint 1 and drives the ``led0`` alias
 (tested to build on ``tlsr8258_tb03f`` only). ``ota.conf`` adds the OTA client, see the
