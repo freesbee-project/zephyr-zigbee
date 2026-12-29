@@ -159,6 +159,47 @@ class Node:
             self.fd = None
 
 
+class Daemon:
+    """The medium. It logs every frame, straight to a file: a console that is
+    not read in time would block it, and a transmit result that comes late is
+    a lost frame to the radio driver of the sender."""
+
+    def __init__(self, exe, args, cwd):
+        os.makedirs(cwd, exist_ok=True)
+        self.path = os.path.join(cwd, "log")
+        with open(self.path, "wb") as log:
+            self.proc = subprocess.Popen([exe] + args, cwd=cwd, stdin=subprocess.DEVNULL,
+                                         stdout=log, stderr=log)
+
+    def drain(self):
+        pass
+
+    def kill(self):
+        self.proc.kill()
+        self.proc.wait()
+
+    def repeats(self):
+        """Frames with an acknowledgement request, and how many of them were
+        sent again although the medium had reported them acknowledged."""
+        last, result = {}, {}
+        frames = repeated = 0
+        with open(self.path, "rb") as log:
+            for line in log:
+                sent = re.search(rb"recv TX .*node=(0x\w+).* psdu=([0-9a-f]+)", line)
+                if sent:
+                    node, psdu = sent.group(1), sent.group(2)
+                    if int(psdu[:2], 16) & 0x20:
+                        frames += 1
+                        repeated += last.get(node) == psdu and result.get(node) == b"ok"
+                        last[node] = psdu
+                        result.pop(node, None)
+                    continue
+                status = re.search(rb"reply STATUS node=(0x\w+).* tx-result=(\w+)", line)
+                if status:
+                    result.setdefault(status.group(1), status.group(2))
+        return frames, repeated
+
+
 class Sim:
     def __init__(self, build_dir, ncp):
         self.build = build_dir
@@ -168,8 +209,8 @@ class Sim:
         port = random.randrange(20000, 30000)
         self.radio = ["--ieee802154-medium-host=127.0.0.1",
                       "--ieee802154-medium-port=%d" % port]
-        self.medium = Node(os.path.join(build_dir, "medium"),
-                           ["--bind-port", str(port), "--relay-only"], self.run + "/medium")
+        self.medium = Daemon(os.path.join(build_dir, "medium"),
+                             ["--bind-port", str(port), "--relay-only"], self.run + "/medium")
         self.ed = None
         self.eds = 0
         self.co = None
@@ -187,9 +228,10 @@ class Sim:
 
     def pump(self, seconds=0.02):
         """Keep every console read; return what the coordinator's UART sent."""
-        ready = select.select([self.uart], [], [], seconds)[0]
-        data = os.read(self.uart, 4096) if ready else b""
-        for node in (self.co, self.medium, self.ed):
+        consoles = [node.fd for node in (self.co, self.ed) if node and node.fd is not None]
+        ready = select.select([self.uart] + consoles, [], [], seconds)[0]
+        data = os.read(self.uart, 4096) if self.uart in ready else b""
+        for node in (self.co, self.ed):
             if node is None:
                 continue
             node.drain()
@@ -671,6 +713,13 @@ def run(build_dir, ncp, joins):
             settle(host, baseline)
             print("  all buffers back:", sim.buffers(), flush=True)
         test_requests(sim, host, baseline)
+        # A transmit result that reaches its sender too late makes it send the
+        # frame again. A stall of the host machine does that to up to one frame
+        # in a hundred; a medium that is blocked does it to six or more.
+        frames, repeated = sim.medium.repeats()
+        print("  %d of %d acknowledged frames sent again" % (repeated, frames), flush=True)
+        check(frames > 300, "too few frames in the log of the medium")
+        check(repeated * 100 < 3 * frames, "frames are repeated though they were acknowledged")
     finally:
         sim.close()
 
