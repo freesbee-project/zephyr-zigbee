@@ -375,11 +375,16 @@ zdo_status_t zb_mgmtPermitJoinReq(uint16_t dstNwkAddr, uint8_t permitJoinDuratio
 			       indCb);
 	}
 	/* Broadcast: no response is expected, so no callback; a router or
-	 * coordinator applies the change locally as well. */
-	st = zdpSend(dstNwkAddr, MGMT_PERMIT_JOINING_REQ_CLID, pdu, sizeof pdu, seqNo, NULL);
+	 * coordinator applies the change locally as well. That comes first and
+	 * its failure is reported: it needs a buffer, and a host told that the
+	 * network is open or closed must not be wrong about this device. */
 #if ZB_ROUTER_ROLE
-	(void)zb_nlmePermitJoiningRequest(duration);
+	st = zb_nlmePermitJoiningRequest(duration);
+	if (st != ZDO_SUCCESS) {
+		return st;
+	}
 #endif
+	st = zdpSend(dstNwkAddr, MGMT_PERMIT_JOINING_REQ_CLID, pdu, sizeof pdu, seqNo, NULL);
 	return st;
 }
 
