@@ -2,11 +2,8 @@
 # Copyright The Zephyr Project Contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Refresh the vendor imports under subsys/zigbee.
-#
-# Two upstreams feed this subsystem and both are imported verbatim, so a
-# refresh is a copy followed by "git commit --amend" on the matching import
-# commit rather than a merge:
+# Copy the sources this module takes from two upstreams into the repository
+# root, over the files that are there:
 #
 #   tl_zigbee_sdk  the open part of the Telink Zigbee SDK (ZCL, Green Power,
 #                  AF, BDB, OTA, WWAH and the SDK common/OS headers). Only the
@@ -23,26 +20,17 @@
 #
 # Usage: import_vendor.sh [--check] <tl_zigbee_sdk-dir> <libzigbee-dir>
 #
-# Without --check this refreshes the two import commits, nothing else. Later
-# commits adapt some of the imported SDK files, so running this on an adapted
-# tree reverts those adaptations: that is the intended flow. Re-run it, amend
-# the matching import commit, then rebase the adaptation commits back on top.
-# The last of them is the rename of the vendor types and identifiers; it is
-# produced by scripts/rename_vendor.py, so re-run that script instead of
-# resolving conflicts in it.
-#
-# The scripts are written for the module layout (the stack at the repository
-# root). The import commits predate it and carry older copies, so when
-# refreshing an import commit, check it out, copy this script and
-# vendor-sdk-files.txt over the old ones, run it and amend.
+# The module's own commits change many of these files and rename the vendor
+# types and identifiers (scripts/rename_vendor.py). Running this on such a tree
+# overwrites those changes, so look at "git diff" before committing anything.
 #
 # With --check nothing is copied: the tree is compared against both upstreams
-# and every file that differs is listed, which on the import commits
-# themselves must be none.
+# and every file that differs is listed. In both modes the exit status is 1
+# when a file is listed as different, which after a copy should not happen.
 #
 # Files present under the libzigbee directories here but in neither upstream
 # are listed, not deleted: they were either removed upstream, and then need a
-# "git rm", or added by a Zephyr commit. A new upstream file shows up as
+# "git rm", or added by a commit of this module. A new upstream file shows up as
 # untracked and still needs adding to the build by hand.
 
 set -eu
