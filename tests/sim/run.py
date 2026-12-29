@@ -541,8 +541,9 @@ def join(sim, host):
         try:
             return host.join(), attempt
         except Lost as lost:
-            # A frame of the join can be lost on the simulated radio, and the
-            # device starts over. A coordinator that hangs fails every time.
+            # A device that did not get through is started again, so that one
+            # such join is reported and counted; a coordinator that hangs
+            # fails every time.
             print("  the device is started again: %s" % lost, flush=True)
             sim.ed_stop()
     raise Failure("the device did not join three times in a row")
@@ -560,7 +561,9 @@ def test_joins(sim, host, count):
         print("  join %d of %d ok" % (i + 1, count), flush=True)
     print("  %d joins in %.0f s; %d restarts of the device, %d requests repeated"
           % (count, time.time() - started, restarts, host.repeated), flush=True)
-    check(restarts * 4 <= count, "too many joins failed")
+    # About one join in a hundred still fails on the simulated radio, for a
+    # reason not found yet. Two of twenty are let pass.
+    check(restarts <= max(2, count // 20), "too many joins failed")
 
 
 class Tally:
