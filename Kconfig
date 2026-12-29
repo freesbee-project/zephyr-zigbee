@@ -91,11 +91,15 @@ config ZIGBEE_BUF_POOL_NUM
 	int "Number of Zigbee buffers"
 	# 32 KB of SRAM: trim the stack to fit.
 	default 14 if SOC_SERIES_TLSR826X
+	# CH579 also has 32 KB of SRAM.
+	default 36 if (ZIGBEE_COORDINATOR || ZIGBEE_ROUTER) && !SOC_CH579
 	default 0
 	range 0 64
 	help
-	  Blocks in the Zigbee buffer pool. 0 selects the number the role and the
-	  radio port were sized for.
+	  Blocks in the Zigbee buffer pool, 208 bytes each. A coordinator and a
+	  router have 36, as in the vendor stack, except on the chips with 32 KB
+	  of SRAM. 0 selects the number of the stack's header: 12 on every Zephyr
+	  target.
 
 config ZIGBEE_TIMER_EVENT_NUM
 	int "Number of software timer events"
