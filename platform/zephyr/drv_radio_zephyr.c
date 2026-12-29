@@ -446,19 +446,25 @@ static int8_t zb_radio_rssi_last(void)
 
 static void zb_radio_tx_complete_deferred(void *arg)
 {
+	uint32_t key;
+
 	rf_busyFlag &= (uint8_t)~TX_BUSY;
+	/*
+	 * zb_macDataSendHandler() starts the MAC's ACK wait. The radio has the ACK
+	 * already, so it is reported before another thread can run: a preemption
+	 * longer than the wait would make the MAC discard it and send again.
+	 * Neither call blocks.
+	 */
+	key = drv_disable_irq();
 	zb_macDataSendHandler();
-	if (arg == ZB_RADIO_TX_DONE_NO_ACK) {
-		return;
-	}
 #if defined(CONFIG_ZIGBEE_ROUTER) || defined(CONFIG_ZIGBEE_COORDINATOR) || defined(CONFIG_ZIGBEE_ED)
-	
-	if (mac_getTrxState() == MAC_TX_WAIT_ACK) {
+	if (arg != ZB_RADIO_TX_DONE_NO_ACK && mac_getTrxState() == MAC_TX_WAIT_ACK) {
 		/* The radio has seen the ACK; report it with its Frame Pending bit. */
 		mac_txAckReceived(g_radio.last_tx_seq, g_radio.last_ack_frame_pending,
 				  zb_radio_rssi_last());
 	}
 #endif
+	drv_restore_irq(key);
 }
 
 static void zb_radio_set_promiscuous(bool enable)
