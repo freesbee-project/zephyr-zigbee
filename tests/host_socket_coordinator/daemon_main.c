@@ -30,6 +30,8 @@
 #define ZB_MEDIUM_MAX_PEERS          8U
 #define ZB_MEDIUM_MAX_PENDING        16U
 #define ZB_MEDIUM_MAX_BLOCKED_LINKS  8U
+/* Between nodes alone: how long after a frame its acknowledgement is decided. */
+#define ZB_MEDIUM_ACK_DECISION_US    4000U
 
 enum pending_delivery_kind {
 	PENDING_DELIVERY_RX = 0,
@@ -50,6 +52,7 @@ struct medium_peer_entry {
 	bool valid;
 	struct sockaddr_in addr;
 	struct zb_native_sim_socket_medium_peer peer;
+	uint64_t rx_off_us; /* when the receiver was last reported off */
 };
 
 struct pending_delivery {
@@ -59,6 +62,10 @@ struct pending_delivery {
 	uint8_t channel;
 	uint64_t tx_start_us;
 	uint64_t due_time_us;
+	/* Until when the frame occupies the channel; due_time_us may be later. */
+	uint64_t air_end_us;
+	/* A TX status: the peers, one bit each, that owe an acknowledgement. */
+	uint32_t ack_from;
 	size_t psdu_len;
 	enum zb_host_socket_frame_type frame_type;
 	bool tx_result_collision;
@@ -66,6 +73,14 @@ struct pending_delivery {
 	uint8_t packet[ZB_NATIVE_SIM_SOCKET_MEDIUM_MAX_PACKET_SIZE];
 	size_t packet_len;
 };
+
+static uint64_t monotonic_time_us(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ((uint64_t)ts.tv_sec * 1000000ULL) + ((uint64_t)ts.tv_nsec / 1000ULL);
+}
 
 static const char *medium_msg_type_str(enum zb_native_sim_socket_medium_msg_type type)
 {
@@ -346,6 +361,9 @@ static int update_peer_entry(struct medium_peer_entry *peers, size_t peer_count,
 	if (rc < 0) {
 		return rc;
 	}
+	if (!msg->rx_on) {
+		entry->rx_off_us = monotonic_time_us();
+	}
 
 	return 0;
 }
@@ -387,14 +405,6 @@ static int send_output(int fd, const struct sockaddr_in *peer_addr,
 	}
 
 	return 0;
-}
-
-static uint64_t monotonic_time_us(void)
-{
-	struct timespec ts;
-
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return ((uint64_t)ts.tv_sec * 1000000ULL) + ((uint64_t)ts.tv_nsec / 1000ULL);
 }
 
 static bool ranges_overlap(uint64_t start_a, uint64_t end_a, uint64_t start_b, uint64_t end_b)
@@ -487,6 +497,8 @@ static int schedule_pending_output(struct pending_delivery *pending, size_t pend
 	slot->channel = output->channel;
 	slot->tx_start_us = tx_start_us;
 	slot->due_time_us = due_time_us;
+	slot->air_end_us = due_time_us;
+	slot->ack_from = 0U;
 	slot->psdu_len = output->psdu_len;
 	slot->frame_type = frame_type;
 	slot->tx_result_collision = tx_result_collision;
@@ -566,10 +578,11 @@ static int send_tx_result(int fd, const struct sockaddr_in *peer_addr, uint16_t 
 static int schedule_tx_result(struct pending_delivery *pending, size_t pending_count,
 			      const struct sockaddr_in *peer_addr, uint16_t node_id,
 			      uint8_t channel, uint64_t tx_start_us, uint64_t due_time_us,
-			      bool collision)
+			      bool collision, uint32_t ack_from)
 {
 	struct zb_native_sim_socket_medium_msg output;
 	uint8_t payload[ZB_NATIVE_SIM_SOCKET_MEDIUM_STATUS_TX_RESULT_RSP_LEN];
+	struct pending_delivery *slot;
 	int rc;
 
 	rc = build_tx_result_output(&output, payload, sizeof(payload), node_id, channel, collision);
@@ -577,9 +590,34 @@ static int schedule_tx_result(struct pending_delivery *pending, size_t pending_c
 		return rc;
 	}
 
-	return schedule_pending_output(pending, pending_count, peer_addr, &output, tx_start_us,
-				       due_time_us, PENDING_DELIVERY_TX_STATUS,
-				       ZB_HOST_SOCKET_FRAME_DATA_REQ, collision);
+	/* The slot that schedule_pending_output() takes: the first free one. */
+	slot = alloc_pending_delivery(pending, pending_count);
+	rc = schedule_pending_output(pending, pending_count, peer_addr, &output, tx_start_us,
+				     due_time_us, PENDING_DELIVERY_TX_STATUS,
+				     ZB_HOST_SOCKET_FRAME_DATA_REQ, collision);
+	if (rc == 0 && ack_from != 0U) {
+		slot->ack_from = ack_from;
+		slot->due_time_us = due_time_us + ZB_MEDIUM_ACK_DECISION_US;
+	}
+
+	return rc;
+}
+
+/*
+ * Whether a receiver that took the frame switched off before it could have
+ * acknowledged it: a radio that is switched off sends no acknowledgement.
+ */
+static bool ack_missing(const struct medium_peer_entry *peers, size_t peer_count,
+			const struct pending_delivery *status)
+{
+	for (size_t i = 0; i < peer_count; i++) {
+		if ((status->ack_from & (1U << i)) != 0U &&
+		    peers[i].rx_off_us >= status->tx_start_us) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 static int handle_status_request(int fd, const struct sockaddr_in *peer_addr,
@@ -638,7 +676,7 @@ static int schedule_peer_fanout(struct pending_delivery *pending, size_t pending
 				const struct sockaddr_in *sender_addr,
 				const struct zb_native_sim_socket_medium_msg *input,
 				uint64_t input_start_us, uint64_t input_end_us,
-				const struct daemon_config *cfg)
+				const struct daemon_config *cfg, uint32_t *taken_by)
 {
 	struct zb_native_sim_socket_medium_msg output;
 	int receivers = 0;
@@ -681,18 +719,35 @@ static int schedule_peer_fanout(struct pending_delivery *pending, size_t pending
 			return -ENOSPC;
 		}
 		receivers++;
+		*taken_by |= 1U << i;
 	}
 
 	return receivers;
 }
 
 static int maybe_send_pending(int fd, struct pending_delivery *pending, size_t pending_count,
+			      const struct medium_peer_entry *peers, size_t peer_count,
 			      uint64_t now_us)
 {
 	for (size_t i = 0; i < pending_count; i++) {
 		int rc;
 
 		if (pending == NULL || !pending[i].valid || now_us < pending[i].due_time_us) {
+			continue;
+		}
+
+		if (pending[i].kind == PENDING_DELIVERY_TX_STATUS &&
+		    ack_missing(peers, peer_count, &pending[i])) {
+			rc = send_tx_result(fd, &pending[i].peer_addr, pending[i].node_id,
+					    pending[i].channel, true);
+			if (rc < 0) {
+				return rc;
+			}
+			fprintf(stderr,
+				"socket coordinator: no ACK for node=0x%04x ch=%u, receiver "
+				"switched off\n",
+				pending[i].node_id, pending[i].channel);
+			clear_pending_delivery(&pending[i]);
 			continue;
 		}
 
@@ -738,7 +793,7 @@ static int cancel_overlapping_pending(int fd, struct pending_delivery *pending,
 		}
 
 		if (!ranges_overlap(start_us, end_us, pending[i].tx_start_us,
-				    pending[i].due_time_us)) {
+				    pending[i].air_end_us)) {
 			continue;
 		}
 
@@ -829,7 +884,8 @@ int main(int argc, char **argv)
 		}
 
 		now_us = monotonic_time_us();
-		rc = maybe_send_pending(fd, pending, ZB_MEDIUM_MAX_PENDING, now_us);
+		rc = maybe_send_pending(fd, pending, ZB_MEDIUM_MAX_PENDING, peers,
+					ZB_MEDIUM_MAX_PEERS, now_us);
 		if (rc < 0) {
 			fprintf(stderr, "socket coordinator: delayed send failed (%d)\n", -rc);
 			break;
@@ -938,6 +994,7 @@ int main(int argc, char **argv)
 				now_us + zb_native_sim_socket_medium_airtime_us(input.psdu_len);
 			enum zb_native_sim_socket_medium_window_result reserve_result;
 			bool unanswered;
+			uint32_t taken_by = 0U;
 
 			reserve_result = zb_native_sim_socket_medium_model_reserve_window(
 				&medium, input.channel, now_us, input_end_us, input.tx_power_dbm,
@@ -972,7 +1029,8 @@ int main(int argc, char **argv)
 
 			rc = schedule_peer_fanout(pending, ZB_MEDIUM_MAX_PENDING, peers,
 						  ZB_MEDIUM_MAX_PEERS, &peer_addr, &input,
-						  input_start_us, input_end_us, &cfg);
+						  input_start_us, input_end_us, &cfg,
+						  &taken_by);
 			if (rc < 0) {
 				fprintf(stderr,
 					"socket coordinator: fanout scheduling failed (%d)\n", -rc);
@@ -980,6 +1038,10 @@ int main(int argc, char **argv)
 			}
 			unanswered = cfg.relay_only && rc == 0 && input.psdu_len != 0U &&
 				     (input.psdu[0] & 0x20U) != 0U;
+			if (!cfg.relay_only || input.psdu_len == 0U ||
+			    (input.psdu[0] & 0x20U) == 0U) {
+				taken_by = 0U;
+			}
 
 			/*
 			 * relay-only mode has no coordinator application logic:
@@ -1045,11 +1107,12 @@ int main(int argc, char **argv)
 			/*
 			 * Among the nodes alone, a frame that asks for an acknowledgement
 			 * and that no receiver takes fails, as on the air: its sender
-			 * keeps a frame for a sleeping device until the next poll.
+			 * keeps a frame for a sleeping device until the next poll. So
+			 * does one whose receiver switches off right behind the frame.
 			 */
 			rc = schedule_tx_result(pending, ZB_MEDIUM_MAX_PENDING, &peer_addr,
 						input.node_id, input.channel, input_start_us,
-						input_end_us, unanswered);
+						input_end_us, unanswered, taken_by);
 			if (rc < 0) {
 				fprintf(stderr,
 					"socket coordinator: TX status scheduling failed (%d)\n",
