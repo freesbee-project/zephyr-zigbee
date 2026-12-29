@@ -305,7 +305,13 @@ class Znp(Host):
               == b"\0", "AF register failed")
 
     def permit(self, seconds):
-        self.sreq(5, 0x36, bytes([0x0F]) + u16(0xFFFC) + bytes([seconds, 0]))
+        # A full NCP is asked again, as a host does it.
+        end = time.time() + 30
+        while self.sreq(5, 0x36, bytes([0x0F]) + u16(0xFFFC) + bytes([seconds, 0])) != b"\0":
+            check(time.time() < end, "permit joining refused, buffers %s" % (
+                self.sim.buffers(),))
+            self.repeated += 1
+            self.idle(0.5)
 
     def join(self):
         """Wait for the device started by sim.ed_start(); return its address."""
